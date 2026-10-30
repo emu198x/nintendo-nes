@@ -59,12 +59,12 @@
 //!
 //! Run with:
 //! ```sh
-//! cargo test --release -p machine-nintendo-nes --test dmc_tests_audio -- --ignored
+//! cargo test --release -p common-nintendo-nes --test dmc_tests_audio -- --ignored
 //! ```
 
 use std::path::PathBuf;
 
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::parse_ines;
 
 /// `ricoh-apu-2a03` resamples to this rate.

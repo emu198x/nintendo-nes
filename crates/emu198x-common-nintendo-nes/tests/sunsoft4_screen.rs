@@ -1,5 +1,5 @@
 //! Screen inspection must describe the ROM bytes a guest reads through the PPU.
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::{Mirroring, Sunsoft4};
 
 const ADDRESSES: [u16; 8] = [

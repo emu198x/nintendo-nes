@@ -1,5 +1,5 @@
 //! Logical screen inspection must match bytes read by an actual 6502 guest.
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::Mmc1;
 
 fn write(program: &mut Vec<u8>, address: u16, value: u8) {

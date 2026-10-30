@@ -68,7 +68,7 @@ mod tests {
 
     /// Workspace root, computed from this crate's manifest dir.
     fn workspace_root() -> PathBuf {
-        // CARGO_MANIFEST_DIR = .../crates/machine-nintendo-nes
+        // CARGO_MANIFEST_DIR = .../crates/common-nintendo-nes
         // Workspace root = parent of `crates/`.
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -122,7 +122,7 @@ mod tests {
              A new #[serde(skip)] on an NES-stack struct is a deliberate\n\
              decision: either the default value produces correct behaviour, or\n\
              a typed `after_restore` rehydrates the field. Update the entry in\n\
-             crates/machine-nintendo-nes/src/serde_skip_audit.rs and\n\
+             crates/common-nintendo-nes/src/serde_skip_audit.rs and\n\
              document the chosen mechanism in its `justification`. See Seam 3\n\
              of knowledge/decisions/nes-architecture-review.md.",
             mismatches.join("\n")

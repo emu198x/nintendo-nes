@@ -20,9 +20,9 @@
 //! ROMs resolve the same way as `blargg_ppu.rs` (NES_BLARGG_ROOT or
 //! `assets/test-suites/nes-test-roms`). `#[ignore]` by
 //! default; run with:
-//! `cargo test -p machine-nintendo-nes --test ppu_onscreen -- --ignored --nocapture`
+//! `cargo test -p common-nintendo-nes --test ppu_onscreen -- --ignored --nocapture`
 
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::parse_ines;
 use std::path::PathBuf;
 

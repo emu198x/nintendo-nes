@@ -4,7 +4,7 @@
 //! tested in `nintendo-nes-cartridge`; this checks the wiring from the
 //! cartridge pin to the output.
 
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::{Fme7, Mapper, Namco163, Vrc6, Vrc7};
 
 /// A 32 KiB PRG image whose last 8 KiB, at `$E000`, holds a program that

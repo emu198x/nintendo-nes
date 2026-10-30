@@ -2,8 +2,8 @@
 //! reads a disk side through the disk IRQ. No Nintendo BIOS or commercial
 //! disk image is needed.
 
+use common_nintendo_nes::Nes;
 use format_nintendo_famicom_fds::{DISK_SIGNATURE, SIDE_LEN};
-use machine_nintendo_nes::Nes;
 use nintendo_nes_cartridge::{DiskDrive, Fds};
 
 /// A side holding only a disk info block.

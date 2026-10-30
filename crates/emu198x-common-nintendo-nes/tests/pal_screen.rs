@@ -61,12 +61,12 @@
 //!
 //! Run with:
 //! ```sh
-//! cargo test --release -p machine-nintendo-nes --test pal_screen -- --ignored
+//! cargo test --release -p common-nintendo-nes --test pal_screen -- --ignored
 //! ```
 
 use std::path::PathBuf;
 
-use machine_nintendo_nes::{Nes, Region};
+use common_nintendo_nes::{Nes, Region};
 use nintendo_nes_cartridge::parse_ines;
 
 /// Frame at which both sides sample, matching `SAMPLE_FRAME` in

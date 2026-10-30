@@ -7,7 +7,7 @@
 //!
 //! # Tick loop
 //!
-//! Per [`knowledge/decisions/nes-clock-topology.md`]:
+//! Per the [NES clock topology](https://github.com/emu198x/emu198x/blob/main/knowledge/decisions/nes-clock-topology.md):
 //!
 //! - The master clock drives the loop.
 //! - The PPU ticks every master clock division (1 dot per call).
@@ -37,7 +37,7 @@
 //! # Porting provenance
 //!
 //! The archive crate at
-//! `~/Projects/Emu198x-archive/crates/machine-nintendo-nes/` is
+//! `~/Projects/Emu198x-archive/crates/common-nintendo-nes/` is
 //! **not directly portable** per
 //! [archives-as-source.md](../../../knowledge/decisions/archives-as-source.md)
 //! — it used a CPU-driven loop where the PPU was stepped in
@@ -49,9 +49,9 @@
 
 mod serde_skip_audit;
 
-use emu198x_mos_6502::M6502;
-use emu198x_ricoh_apu_2a03::Apu;
-use emu198x_ricoh_ppu_2c02::Ppu;
+pub use emu198x_mos_6502::M6502;
+pub use emu198x_ricoh_apu_2a03::Apu;
+pub use emu198x_ricoh_ppu_2c02::Ppu;
 use nintendo_nes_cartridge::{Mapper, MapperSnapshot, mapper_from_snapshot};
 use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
@@ -677,7 +677,7 @@ impl Nes {
     }
 
     /// Arm the diagnostic DMA bus-op trace, discarding anything already
-    /// recorded. See [`Self::dma_trace`].
+    /// recorded. Retrieve captured cycles with [`Self::take_dma_trace`].
     pub fn start_dma_trace(&mut self) {
         self.dma_trace = Some(Vec::new());
         self.reg_4015_trace = Some(Vec::new());
@@ -691,7 +691,7 @@ impl Nes {
             .map_or(0, |t| t.iter().filter(|(_, _, halt)| *halt).count())
     }
 
-    /// Take the recorded `$4015` write cycles. See [`Self::reg_4015_trace`].
+    /// Take the recorded `$4015` write cycles. This is the host-side register-write trace.
     pub fn take_reg_4015_trace(&mut self) -> Vec<u64> {
         self.reg_4015_trace.take().unwrap_or_default()
     }
@@ -1332,7 +1332,7 @@ mod tests {
         // ⚠⚠ SKIP when the input is absent; never panic. This test lives in the
         // LIB target, which cargo runs before the integration targets, so a
         // panic here fast-fails the whole package: `cargo test
-        // -p machine-nintendo-nes -- --ignored` reported "0 passed; 1 failed;
+        // -p common-nintendo-nes -- --ignored` reported "0 passed; 1 failed;
         // 19 filtered out" and ran no blargg ROM at all. The NES ignored suite
         // was therefore unrunnable on any machine without this variable set,
         // which is a plausible reason the core reached 3,300 lines of PPU with
@@ -1825,3 +1825,9 @@ mod tests {
         assert!(nes.cpu.nmi, "CPU NMI should be set from PPU NMI");
     }
 }
+
+mod board;
+pub use board::{NesBoard, NesCore};
+
+/// Cartridge connectors and implementations accepted by the shared wiring.
+pub use nintendo_nes_cartridge as cartridge;

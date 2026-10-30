@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.0](https://github.com/emu198x/emu198x/releases/tag/machine-nintendo-nes-v0.2.0) - 2026-06-04
+## [0.2.0](https://github.com/emu198x/emu198x/releases/tag/common-nintendo-nes-v0.2.0) - 2026-06-04
 
 ### Added
 

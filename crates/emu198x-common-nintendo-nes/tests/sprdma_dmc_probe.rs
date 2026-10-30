@@ -7,9 +7,9 @@
 //! points at a specific arm of `dma_cycle()` rather than at "DMA is wrong".
 //!
 //! Not a gate — it prints and passes. Run with:
-//! `cargo test -p machine-nintendo-nes --test sprdma_dmc_probe -- --ignored --nocapture`
+//! `cargo test -p common-nintendo-nes --test sprdma_dmc_probe -- --ignored --nocapture`
 
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::parse_ines;
 use std::path::PathBuf;
 

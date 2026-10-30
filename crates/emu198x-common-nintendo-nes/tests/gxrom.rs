@@ -1,5 +1,5 @@
 //! CPU-executed mapper-66 smoke. Original synthetic ROM, no external firmware.
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::parse_ines;
 
 #[path = "common/gxrom_fixture.rs"]

@@ -19,12 +19,12 @@
 //!
 //! Run with:
 //! ```sh
-//! cargo test --release -p machine-nintendo-nes --test pal_apu -- --ignored
+//! cargo test --release -p common-nintendo-nes --test pal_apu -- --ignored
 //! ```
 
 use std::path::PathBuf;
 
-use machine_nintendo_nes::{Nes, Region};
+use common_nintendo_nes::{Nes, Region};
 use nintendo_nes_cartridge::parse_ines;
 
 /// Generous: these settle within ~12M ticks, and PAL's slower CPU

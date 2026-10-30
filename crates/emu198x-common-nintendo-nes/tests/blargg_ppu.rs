@@ -23,9 +23,9 @@
 //!
 //! If neither resolves, the per-ROM test is a no-op (skipped). When the
 //! ROM is present, the test is `#[ignore]`-by-default — run with
-//! `cargo test -p machine-nintendo-nes --test blargg_ppu -- --ignored`.
+//! `cargo test -p common-nintendo-nes --test blargg_ppu -- --ignored`.
 
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::parse_ines;
 use std::path::PathBuf;
 

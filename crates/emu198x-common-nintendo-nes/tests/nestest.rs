@@ -24,7 +24,7 @@
 //!
 //! If none resolves, the test is a no-op.
 
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use std::path::PathBuf;
 
 fn fixture_dir() -> Option<PathBuf> {
@@ -195,7 +195,7 @@ fn run_and_compare(nes: &mut Nes, log_lines: &[&str], label_count: usize) {
 ///
 /// Run explicitly:
 /// ```sh
-/// cargo test --release -p machine-nintendo-nes --test nestest run_all \
+/// cargo test --release -p common-nintendo-nes --test nestest run_all \
 ///     -- --ignored --nocapture
 /// ```
 #[test]

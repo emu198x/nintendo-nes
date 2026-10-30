@@ -1,6 +1,6 @@
 [package]
-name = "machine-nintendo-nes"
-description = "NES machine wiring — master-clock-driven tick loop, PPU every dot, CPU every 3rd dot. Ties the 2A03 CPU, 2C02 PPU, and cartridge mapper together with internal RAM, OAMDMA, and controller I/O."
+name = "common-nintendo-nes"
+description = "Shared NES machine wiring — master-clock-driven tick loop, PPU every dot, CPU every 3rd dot. Ties the 2A03 CPU, 2C02 PPU, and cartridge mapper together with internal RAM, OAMDMA, and controller I/O."
 edition.workspace = true
 version.workspace = true
 publish = false

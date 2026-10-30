@@ -10,7 +10,7 @@
 
 use std::path::PathBuf;
 
-use machine_nintendo_nes::Nes;
+use common_nintendo_nes::Nes;
 use nintendo_nes_cartridge::parse_ines;
 
 /// PPU palette entry `$30`.

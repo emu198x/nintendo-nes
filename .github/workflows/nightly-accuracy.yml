@@ -85,6 +85,7 @@ jobs:
             -p 'nes-cpu-interrupts.tar.zst' -p 'SHA256SUMS'
           grep ' nes-cpu-interrupts.tar.zst$' SHA256SUMS | sha256sum -c -
           tar --zstd -xf 'nes-cpu-interrupts.tar.zst'
+          (cd 'nes-cpu-interrupts' && sha256sum -c "${GITHUB_WORKSPACE}/test-data/nes-cpu-interrupts.sha256")
           echo "NES_BLARGG_ROOT=$(pwd)/nes-cpu-interrupts" >> "$GITHUB_ENV"
 
       - name: Check nes-cpu-interrupts selects 1 tests

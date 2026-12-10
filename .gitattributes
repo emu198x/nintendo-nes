@@ -1,0 +1,7 @@
+# Carried from emu198x/emu198x's .gitattributes with these paths.
+/test-data/nes/board-split/*.state binary
+/test-data/nes/board-split/*.output binary
+/test-data/nes/board-split-v3/*.state binary
+/test-data/nes/board-split-v3/*.output binary
+/test-data/nintendo/synthetic-cart/*.nes binary
+/test-data/synthetic-cartridges/nintendo-nes-logo.nes binary

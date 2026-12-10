@@ -1,6 +1,6 @@
 //! A newly supported board survives the real postcard runtime boundary.
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
-use runtime_nintendo_nes::{Model, NesRuntime};
 
 #[test]
 fn selected_program_and_character_banks_survive_runtime_snapshot() {

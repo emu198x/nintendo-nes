@@ -10,8 +10,8 @@
 
 use std::path::PathBuf;
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::parse_ines;
 
 /// PPU palette entry `$30`.
 const EXPECTED: u32 = 0xFFFF_FEFF;

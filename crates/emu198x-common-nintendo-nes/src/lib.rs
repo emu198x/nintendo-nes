@@ -2,7 +2,7 @@
 //!
 //! Ties the 2A03 CPU ([`emu198x_mos_6502`]), 2C02 PPU
 //! ([`emu198x_ricoh_ppu_2c02`]), and cartridge mapper
-//! ([`nintendo_nes_cartridge::Mapper`]) together with 2 KiB of
+//! ([`emu198x_nintendo_nes_cartridge::Mapper`]) together with 2 KiB of
 //! internal RAM, OAMDMA, and controller I/O.
 //!
 //! # Tick loop
@@ -37,7 +37,7 @@
 //! # Porting provenance
 //!
 //! The archive crate at
-//! `~/Projects/Emu198x-archive/crates/common-nintendo-nes/` is
+//! `~/Projects/Emu198x-archive/crates/emu198x-common-nintendo-nes/` is
 //! **not directly portable** per
 //! [archives-as-source.md](../../../decisions/archives-as-source.md)
 //! — it used a CPU-driven loop where the PPU was stepped in
@@ -50,9 +50,9 @@
 mod serde_skip_audit;
 
 pub use emu198x_mos_6502::M6502;
+use emu198x_nintendo_nes_cartridge::{Mapper, MapperSnapshot, mapper_from_snapshot};
 pub use emu198x_ricoh_apu_2a03::Apu;
 pub use emu198x_ricoh_ppu_2c02::Ppu;
-use nintendo_nes_cartridge::{Mapper, MapperSnapshot, mapper_from_snapshot};
 use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
 
@@ -1236,7 +1236,7 @@ impl Nes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nintendo_nes_cartridge::{Mirroring, Nrom, parse_ines};
+    use emu198x_nintendo_nes_cartridge::{Mirroring, Nrom, parse_ines};
 
     #[test]
     fn a_mid_instruction_open_bus_read_continues_identically() {
@@ -1332,7 +1332,7 @@ mod tests {
         // ⚠⚠ SKIP when the input is absent; never panic. This test lives in the
         // LIB target, which cargo runs before the integration targets, so a
         // panic here fast-fails the whole package: `cargo test
-        // -p common-nintendo-nes -- --ignored` reported "0 passed; 1 failed;
+        // -p emu198x-common-nintendo-nes -- --ignored` reported "0 passed; 1 failed;
         // 19 filtered out" and ran no blargg ROM at all. The NES ignored suite
         // was therefore unrunnable on any machine without this variable set,
         // which is a plausible reason the core reached 3,300 lines of PPU with
@@ -1830,4 +1830,4 @@ mod board;
 pub use board::{NesBoard, NesCore};
 
 /// Cartridge connectors and implementations accepted by the shared wiring.
-pub use nintendo_nes_cartridge as cartridge;
+pub use emu198x_nintendo_nes_cartridge as cartridge;

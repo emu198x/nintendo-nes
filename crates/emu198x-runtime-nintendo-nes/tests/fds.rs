@@ -1,12 +1,12 @@
 //! Famicom Disk System disks through the runtime, with a synthetic BIOS
 //! and disk built here. No Nintendo BIOS or commercial disk is needed.
 
+use emu198x_runtime_nintendo_nes::{
+    FDS_BIOS_FIRMWARE_ID, FDS_DISK_SLOT, FDS_MAPPER_NUMBER, Model, NesRuntime,
+};
 use emu198x_shell::{
     FirmwareImage, FirmwareSet, HostIo, MachineCore, MachineError, MachineTime, MediaImage,
     MediaKind, MediaSet, NullAudioSink, NullFrameSink, NullTraceSink, ResetKind,
-};
-use runtime_nintendo_nes::{
-    FDS_BIOS_FIRMWARE_ID, FDS_DISK_SLOT, FDS_MAPPER_NUMBER, Model, NesRuntime,
 };
 
 const SIDE_LEN: usize = 65_500;

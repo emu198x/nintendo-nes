@@ -17,14 +17,14 @@
 //!
 //! Run with:
 //! ```sh
-//! cargo test --release -p common-nintendo-nes --test dmc_dma_read4_crc \
+//! cargo test --release -p emu198x-common-nintendo-nes --test dmc_dma_read4_crc \
 //!     -- --ignored
 //! ```
 
 use std::path::PathBuf;
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::parse_ines;
 
 /// Frames to run before reading the printed CRC. The ROMs finish well
 /// inside this; 300 is ~5 s emulated.

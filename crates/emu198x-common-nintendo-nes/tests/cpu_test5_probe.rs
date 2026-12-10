@@ -7,14 +7,14 @@
 //!
 //! Run with:
 //! ```sh
-//! cargo test --release -p common-nintendo-nes --test cpu_test5_probe \
+//! cargo test --release -p emu198x-common-nintendo-nes --test cpu_test5_probe \
 //!     -- --ignored --nocapture
 //! ```
 
 use std::path::PathBuf;
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::parse_ines;
 
 fn nes_test_roms_root() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;

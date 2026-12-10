@@ -1,11 +1,11 @@
 //! Cartridge expansion audio reaches the console's mix: a 6502 program
 //! running on the machine programs each chip, and the machine's audio
 //! buffer carries the result. The chips' own pitch, volume and timing are
-//! tested in `nintendo-nes-cartridge`; this checks the wiring from the
+//! tested in `emu198x-nintendo-nes-cartridge`; this checks the wiring from the
 //! cartridge pin to the output.
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::{Fme7, Mapper, Namco163, Vrc6, Vrc7};
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::{Fme7, Mapper, Namco163, Vrc6, Vrc7};
 
 /// A 32 KiB PRG image whose last 8 KiB, at `$E000`, holds a program that
 /// performs `writes` in order, pausing after each so a slow chip (the

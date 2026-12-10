@@ -2,11 +2,11 @@
 
 mod common;
 
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{
     HostIo, MachineCore, MachineError, MachineTime, MediaImage, MediaKind, MediaSet, NullAudioSink,
     NullFrameSink, NullTraceSink,
 };
-use runtime_nintendo_nes::{Model, NesRuntime};
 
 use common::{NTSC_FRAME_TICKS, minimal_ines};
 

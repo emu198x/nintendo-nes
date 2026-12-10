@@ -45,7 +45,7 @@
 //!   an 8 KiB BIOS rather than an iNES file.
 //!
 //! Public re-exports below preserve the flat
-//! `nintendo_nes_cartridge::*` API used by downstream crates.
+//! `emu198x_nintendo_nes_cartridge::*` API used by downstream crates.
 
 #![allow(clippy::cast_possible_truncation)]
 

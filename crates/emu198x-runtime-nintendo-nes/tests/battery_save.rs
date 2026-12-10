@@ -5,8 +5,8 @@
 //! `restore_cartridge_ram()` loads one back onto the bus. Carts without
 //! the battery flag expose nothing to persist.
 
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
-use runtime_nintendo_nes::{Model, NesRuntime};
 
 /// Minimal NROM iNES image with the battery flag (flags6 bit 1) set, so
 /// it exposes battery-backed PRG-RAM at $6000-$7FFF.

@@ -15,11 +15,11 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{
     HostIo, MachineCore, MachineTime, MediaImage, MediaKind, MediaSet, NullAudioSink,
     NullFrameSink, NullTraceSink,
 };
-use runtime_nintendo_nes::{Model, NesRuntime};
 
 const NTSC_FRAME_TICKS: u64 = 341 * 262;
 

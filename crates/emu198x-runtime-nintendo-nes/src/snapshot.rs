@@ -6,7 +6,7 @@
 //! delegators that call into [`encode`] and [`decode`].
 
 use crate::Nes;
-use common_nintendo_nes::NesSnapshot;
+use emu198x_common_nintendo_nes::NesSnapshot;
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -99,16 +99,16 @@ pub(crate) fn decode(runtime: &mut NesRuntime, bytes: &[u8]) -> Result<(), Machi
 
 #[cfg(test)]
 mod fidelity_tests {
-    use common_nintendo_nes::{Nes, NesSnapshot};
-    use nintendo_nes_cartridge::{Mirroring, Nrom};
+    use emu198x_common_nintendo_nes::{Nes, NesSnapshot};
+    use emu198x_nintendo_nes_cartridge::{Mirroring, Nrom};
     #[test]
     fn unencodable_live_disk_never_falls_back_to_original_bytes() {
         use super::{NesRuntime, NesRuntimeSnapshotRefV1, SNAPSHOT_VERSION};
         use crate::{FDS_DISK_SLOT, FDS_MAPPER_NUMBER, Model};
+        use emu198x_nintendo_nes_cartridge::Fds;
         use emu198x_shell::{
             FamilyRuntime, FirmwareSet, MachineCore, MachineError, MachineTime, ResetKind,
         };
-        use nintendo_nes_cartridge::Fds;
 
         // A headered .fds cannot hold 256 sides. Postcard records the flag
         // separately from the tracks, so construct that inconsistent state.

@@ -1,5 +1,5 @@
 //! Original marker cartridges, exercising mapper 66 through the real loader.
-use nintendo_nes_cartridge::{Mirroring, mapper_from_snapshot, parse_ines};
+use emu198x_nintendo_nes_cartridge::{Mirroring, mapper_from_snapshot, parse_ines};
 
 fn image(prg_banks: u8, chr_banks: u8, vertical: bool) -> Vec<u8> {
     let prg_len = usize::from(prg_banks) * 16384;

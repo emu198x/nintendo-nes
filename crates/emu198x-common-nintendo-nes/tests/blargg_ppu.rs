@@ -23,10 +23,10 @@
 //!
 //! If neither resolves, the per-ROM test is a no-op (skipped). When the
 //! ROM is present, the test is `#[ignore]`-by-default — run with
-//! `cargo test -p common-nintendo-nes --test blargg_ppu -- --ignored`.
+//! `cargo test -p emu198x-common-nintendo-nes --test blargg_ppu -- --ignored`.
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::parse_ines;
 use std::path::PathBuf;
 
 /// Maximum master-clock ticks to give a blargg ROM before declaring a

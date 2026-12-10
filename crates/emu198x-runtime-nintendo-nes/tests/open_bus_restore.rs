@@ -1,6 +1,6 @@
 //! CPU-visible save fidelity and fail-before-decode compatibility policy.
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
-use runtime_nintendo_nes::{Model, NesRuntime};
 use std::path::Path;
 
 fn loaded(model: Model) -> NesRuntime {

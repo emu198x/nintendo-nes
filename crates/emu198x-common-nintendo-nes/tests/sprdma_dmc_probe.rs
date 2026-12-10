@@ -7,10 +7,10 @@
 //! points at a specific arm of `dma_cycle()` rather than at "DMA is wrong".
 //!
 //! Not a gate — it prints and passes. Run with:
-//! `cargo test -p common-nintendo-nes --test sprdma_dmc_probe -- --ignored --nocapture`
+//! `cargo test -p emu198x-common-nintendo-nes --test sprdma_dmc_probe -- --ignored --nocapture`
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::parse_ines;
 use std::path::PathBuf;
 
 const MAX_TICKS: u64 = 200_000_000;

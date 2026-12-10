@@ -7,8 +7,8 @@
 //! A minimal NROM cartridge makes the machine live; the debug surface is
 //! exercised against RAM, so no real ROM is needed.
 
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
-use runtime_nintendo_nes::{Model, NesRuntime};
 
 fn minimal_ines() -> Vec<u8> {
     // 16 KiB PRG of NOPs with the reset vector at $8000.

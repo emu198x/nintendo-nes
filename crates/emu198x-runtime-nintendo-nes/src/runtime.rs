@@ -1,12 +1,12 @@
 //! Runtime wrapper for the fresh-workspace NES baseline.
 
 use crate::Nes;
-use common_nintendo_nes::{ApuChannel, AudioControls, FB_HEIGHT, FB_WIDTH, InputDevices};
+use emu198x_common_nintendo_nes::{ApuChannel, AudioControls, FB_HEIGHT, FB_WIDTH, InputDevices};
+use emu198x_nintendo_nes_cartridge::{Fds, Mapper, parse_ines};
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FramePacket, HostIo, MachineCore, MachineError,
     MachineProfile, MachineTime, MediaKind, MediaSet, ResetKind, RunResult, StopReason,
 };
-use nintendo_nes_cartridge::{Fds, Mapper, parse_ines};
 
 use crate::input::apply_input_event;
 use crate::snapshot;

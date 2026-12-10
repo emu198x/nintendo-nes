@@ -1,11 +1,11 @@
 //! Closed dispatch over the two fixed NES regional owners.
-use common_nintendo_nes::*;
-use common_nintendo_nes::{Apu, M6502, Ppu};
-use nintendo_nes_cartridge::Mapper;
+use emu198x_common_nintendo_nes::*;
+use emu198x_common_nintendo_nes::{Apu, M6502, Ppu};
+use emu198x_nintendo_nes_cartridge::Mapper;
 /// The concrete board held by the shared family runtime.
 pub enum Nes {
-    Ntsc(Box<machine_nintendo_nes_ntsc::Nes>),
-    Pal(Box<machine_nintendo_nes_pal::Nes>),
+    Ntsc(Box<emu198x_machine_nintendo_nes_ntsc::Nes>),
+    Pal(Box<emu198x_machine_nintendo_nes_pal::Nes>),
 }
 macro_rules! dispatch {
     ($s:expr, $m:ident => $body:expr) => {
@@ -22,8 +22,10 @@ impl Nes {
     }
     pub(crate) fn new_with_region(mapper: Box<dyn Mapper>, region: Region) -> Self {
         match region {
-            Region::Ntsc => Self::Ntsc(Box::new(machine_nintendo_nes_ntsc::Nes::new(mapper))),
-            Region::Pal => Self::Pal(Box::new(machine_nintendo_nes_pal::Nes::new(mapper))),
+            Region::Ntsc => Self::Ntsc(Box::new(emu198x_machine_nintendo_nes_ntsc::Nes::new(
+                mapper,
+            ))),
+            Region::Pal => Self::Pal(Box::new(emu198x_machine_nintendo_nes_pal::Nes::new(mapper))),
         }
     }
     pub(crate) fn from_snapshot(
@@ -31,9 +33,9 @@ impl Nes {
         region: Region,
     ) -> Result<Self, &'static str> {
         match region {
-            Region::Ntsc => machine_nintendo_nes_ntsc::Nes::from_snapshot(snapshot)
+            Region::Ntsc => emu198x_machine_nintendo_nes_ntsc::Nes::from_snapshot(snapshot)
                 .map(|m| Self::Ntsc(Box::new(m))),
-            Region::Pal => machine_nintendo_nes_pal::Nes::from_snapshot(snapshot)
+            Region::Pal => emu198x_machine_nintendo_nes_pal::Nes::from_snapshot(snapshot)
                 .map(|m| Self::Pal(Box::new(m))),
         }
     }

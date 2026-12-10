@@ -1,6 +1,6 @@
-use common_nintendo_nes::NesSnapshot;
+use emu198x_common_nintendo_nes::NesSnapshot;
+use emu198x_runtime_nintendo_nes::{InputDevices, Model, NesRuntime};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
-use runtime_nintendo_nes::{InputDevices, Model, NesRuntime};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]

@@ -18,11 +18,11 @@
 //! in `blargg_ppu.rs`. Run with:
 //!
 //! ```sh
-//! cargo test -p common-nintendo-nes --test blargg_legacy -- --ignored
+//! cargo test -p emu198x-common-nintendo-nes --test blargg_legacy -- --ignored
 //! ```
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::parse_ines;
 use std::path::PathBuf;
 
 /// Tick ceiling before declaring a hang. These are short CPU tests;

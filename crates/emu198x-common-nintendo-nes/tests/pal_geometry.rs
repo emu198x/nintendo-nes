@@ -22,8 +22,8 @@
 //! | CPU cycles per frame | 29 780.67 | 33 247.5 |
 //! | odd-frame dot skip | yes | no |
 
-use common_nintendo_nes::{Nes, Region};
-use nintendo_nes_cartridge::{Mapper, parse_ines};
+use emu198x_common_nintendo_nes::{Nes, Region};
+use emu198x_nintendo_nes_cartridge::{Mapper, parse_ines};
 use std::path::PathBuf;
 
 const DOTS_PER_SCANLINE: u64 = 341;

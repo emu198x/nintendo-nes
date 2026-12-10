@@ -61,13 +61,13 @@
 //!
 //! Run with:
 //! ```sh
-//! cargo test --release -p common-nintendo-nes --test pal_screen -- --ignored
+//! cargo test --release -p emu198x-common-nintendo-nes --test pal_screen -- --ignored
 //! ```
 
 use std::path::PathBuf;
 
-use common_nintendo_nes::{Nes, Region};
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::{Nes, Region};
+use emu198x_nintendo_nes_cartridge::parse_ines;
 
 /// Frame at which both sides sample, matching `SAMPLE_FRAME` in
 /// `screen_goldens.rs` and `screen-state.lua`.

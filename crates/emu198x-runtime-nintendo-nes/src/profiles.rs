@@ -47,10 +47,10 @@ impl Model {
     }
 
     #[must_use]
-    pub const fn machine_region(self) -> common_nintendo_nes::Region {
+    pub const fn machine_region(self) -> emu198x_common_nintendo_nes::Region {
         match self {
-            Self::NesNtsc => common_nintendo_nes::Region::Ntsc,
-            Self::NesPal => common_nintendo_nes::Region::Pal,
+            Self::NesNtsc => emu198x_common_nintendo_nes::Region::Ntsc,
+            Self::NesPal => emu198x_common_nintendo_nes::Region::Pal,
         }
     }
 

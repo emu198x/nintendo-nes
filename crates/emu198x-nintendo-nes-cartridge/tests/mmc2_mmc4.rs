@@ -1,5 +1,5 @@
 //! Marker ROMs with a distinct byte in each program and pattern bank.
-use nintendo_nes_cartridge::{Mapper, Mirroring, parse_ines};
+use emu198x_nintendo_nes_cartridge::{Mapper, Mirroring, parse_ines};
 
 fn cartridge(mapper: u8, battery: bool) -> Vec<u8> {
     let prg_banks = if mapper == 9 { 8 } else { 16 };

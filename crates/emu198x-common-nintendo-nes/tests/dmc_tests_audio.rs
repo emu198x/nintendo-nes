@@ -59,13 +59,13 @@
 //!
 //! Run with:
 //! ```sh
-//! cargo test --release -p common-nintendo-nes --test dmc_tests_audio -- --ignored
+//! cargo test --release -p emu198x-common-nintendo-nes --test dmc_tests_audio -- --ignored
 //! ```
 
 use std::path::PathBuf;
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::parse_ines;
 
 /// `ricoh-apu-2a03` resamples to this rate.
 const RATE: f32 = 48_000.0;

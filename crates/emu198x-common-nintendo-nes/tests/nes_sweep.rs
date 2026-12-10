@@ -4,13 +4,13 @@
 //! timeout table grouped by directory.
 //!
 //! Full survey — run with:
-//! `cargo test --release -p common-nintendo-nes --test nes_sweep \
+//! `cargo test --release -p emu198x-common-nintendo-nes --test nes_sweep \
 //!     sweep -- --exact --ignored --nocapture`
 //!
 //! Shared 6502 interrupt gate: use `cpu_interrupts_v2` in place of `sweep`.
 
-use common_nintendo_nes::Nes;
-use nintendo_nes_cartridge::parse_ines;
+use emu198x_common_nintendo_nes::Nes;
+use emu198x_nintendo_nes_cartridge::parse_ines;
 use std::path::{Path, PathBuf};
 
 /// Per-ROM master-clock ceiling. 150M ≈ 51 s emulated — generous

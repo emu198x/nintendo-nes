@@ -1,6 +1,6 @@
 //! Check reads across automatic bank changes and a real version-3 restore.
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
-use runtime_nintendo_nes::{Model, NesRuntime};
 
 fn write(program: &mut Vec<u8>, address: u16, value: u8) {
     let [lo, hi] = address.to_le_bytes();

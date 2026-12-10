@@ -1,9 +1,9 @@
 //! Regional construction, save RAM retention and snapshot compatibility.
 mod common;
+use emu198x_runtime_nintendo_nes::{ApuChannel, Model, NesRuntime};
 use emu198x_shell::{
     FamilyRuntime, FirmwareSet, MachineCore, MediaImage, MediaKind, MediaSet, ResetKind,
 };
-use runtime_nintendo_nes::{ApuChannel, Model, NesRuntime};
 
 fn runtime(model: Model) -> NesRuntime {
     let mut runtime =

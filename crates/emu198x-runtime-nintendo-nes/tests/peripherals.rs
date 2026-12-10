@@ -2,8 +2,8 @@
 //! the loaded machine, survives resets and cartridge changes, and rides in
 //! snapshots.
 
+use emu198x_runtime_nintendo_nes::{InputDevices, Model, NesRuntime};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet, ResetKind};
-use runtime_nintendo_nes::{InputDevices, Model, NesRuntime};
 
 /// 16 KiB of NOPs with the reset vector at `$8000`, and CHR RAM.
 fn minimal_ines() -> Vec<u8> {

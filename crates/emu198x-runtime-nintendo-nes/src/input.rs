@@ -115,7 +115,7 @@ fn button_bit(name: &str) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nintendo_nes_cartridge::{Mirroring, parse_ines};
+    use emu198x_nintendo_nes_cartridge::{Mirroring, parse_ines};
     use std::borrow::Cow;
 
     fn make_nes() -> Nes {

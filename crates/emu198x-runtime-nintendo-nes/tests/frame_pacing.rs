@@ -12,8 +12,8 @@
 //! script asked for at half the intended speed (#1179). These tests
 //! count what the machine actually emitted.
 
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{HeadlessSession, MediaImage, MediaKind, MediaSet};
-use runtime_nintendo_nes::{Model, NesRuntime};
 
 const NES_FRAME_TICKS: u64 = 341 * 262;
 

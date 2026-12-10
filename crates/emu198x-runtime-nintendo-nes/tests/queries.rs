@@ -4,11 +4,11 @@
 
 mod common;
 
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime, NesSessionQueryProvider};
 use emu198x_shell::{
     HostIo, MachineCore, MachineTime, MediaImage, MediaKind, MediaSet, NullAudioSink,
     NullFrameSink, NullTraceSink, QueryError, SessionQueryProvider,
 };
-use runtime_nintendo_nes::{Model, NesRuntime, NesSessionQueryProvider};
 use serde_json::json;
 
 use common::{NTSC_FRAME_TICKS, blargg_ines, minimal_ines};

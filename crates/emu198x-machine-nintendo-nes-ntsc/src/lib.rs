@@ -1,18 +1,20 @@
 //! One fixed NTSC NES board.
-pub use common_nintendo_nes::{ApuChannel, AudioControls, InputDevices, NesSnapshot, Region};
+pub use emu198x_common_nintendo_nes::{
+    ApuChannel, AudioControls, InputDevices, NesSnapshot, Region,
+};
 /// Immutable physical board selection.
 pub struct Board;
-impl common_nintendo_nes::NesBoard for Board {
+impl emu198x_common_nintendo_nes::NesBoard for Board {
     const REGION: Region = Region::Ntsc;
     const MACHINE_ID: &'static str = "nintendo-nes-ntsc";
 }
 /// This physical board with its fixed chips and clock tree.
-pub type Nes = common_nintendo_nes::NesCore<Board>;
+pub type Nes = emu198x_common_nintendo_nes::NesCore<Board>;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use common_nintendo_nes::cartridge::{Mapper, Mirroring, Nrom, parse_ines};
+    use emu198x_common_nintendo_nes::cartridge::{Mapper, Mirroring, Nrom, parse_ines};
     fn mapper(program: &[u8]) -> Box<dyn Mapper> {
         let mut prg = vec![0xea; 16384];
         prg[..program.len()].copy_from_slice(program);
@@ -165,9 +167,11 @@ mod tests {
     }
     #[test]
     fn foreign_board_state_is_rejected_before_live_hardware_changes() {
-        let foreign =
-            common_nintendo_nes::Nes::new_with_region(mapper(&[0x4c, 0, 0x80]), Region::Pal)
-                .snapshot();
+        let foreign = emu198x_common_nintendo_nes::Nes::new_with_region(
+            mapper(&[0x4c, 0, 0x80]),
+            Region::Pal,
+        )
+        .snapshot();
         assert!(Nes::from_snapshot(foreign.clone()).is_err());
         let mut m = picture();
         m.poke(0x125, 0x5a);

@@ -24,7 +24,7 @@
 //!
 //! If none resolves, the test is a no-op.
 
-use common_nintendo_nes::Nes;
+use emu198x_common_nintendo_nes::Nes;
 use std::path::PathBuf;
 
 fn fixture_dir() -> Option<PathBuf> {
@@ -93,7 +93,7 @@ fn nestest_smoke() {
     let rom_data = std::fs::read(dir.join("nestest.nes")).expect("read nestest.nes");
     let log_data = std::fs::read_to_string(dir.join("nestest.log")).expect("read nestest.log");
 
-    let parsed = nintendo_nes_cartridge::parse_ines(&rom_data).expect("parse nestest.nes");
+    let parsed = emu198x_nintendo_nes_cartridge::parse_ines(&rom_data).expect("parse nestest.nes");
     let mut nes = Nes::new(parsed.mapper);
 
     // Run through the 7-cycle reset bootstrap (21 PPU dots).
@@ -195,7 +195,7 @@ fn run_and_compare(nes: &mut Nes, log_lines: &[&str], label_count: usize) {
 ///
 /// Run explicitly:
 /// ```sh
-/// cargo test --release -p common-nintendo-nes --test nestest run_all \
+/// cargo test --release -p emu198x-common-nintendo-nes --test nestest run_all \
 ///     -- --ignored --nocapture
 /// ```
 #[test]
@@ -211,7 +211,7 @@ fn run_all() {
     let rom_data = std::fs::read(dir.join("nestest.nes")).expect("read nestest.nes");
     let log_data = std::fs::read_to_string(dir.join("nestest.log")).expect("read nestest.log");
 
-    let parsed = nintendo_nes_cartridge::parse_ines(&rom_data).expect("parse nestest.nes");
+    let parsed = emu198x_nintendo_nes_cartridge::parse_ines(&rom_data).expect("parse nestest.nes");
     let mut nes = Nes::new(parsed.mapper);
 
     // Run the full 7-cycle reset bootstrap (21 PPU dots) so the reset

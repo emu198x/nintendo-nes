@@ -3,12 +3,12 @@
 
 mod common;
 
+use emu198x_runtime_nintendo_nes::{ApuChannel, AudioControls, Model, NesRuntime, profile_for};
 use emu198x_shell::{
     ControlCommand, HostIo, InputEvent, MachineCore, MachineError, MachineTime, MediaImage,
     MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand, NullAudioSink, NullFrameSink,
     NullTraceSink, ResetKind, StopReason,
 };
-use runtime_nintendo_nes::{ApuChannel, AudioControls, Model, NesRuntime, profile_for};
 
 use common::{NTSC_FRAME_TICKS, minimal_ines};
 

@@ -7,7 +7,7 @@
 //!
 //! # Tick loop
 //!
-//! Per the [NES clock topology](https://github.com/emu198x/emu198x/blob/main/decisions/nes-clock-topology.md):
+//! Per the [NES clock topology](https://github.com/emu198x/nintendo-nes/blob/main/decisions/nes-clock-topology.md):
 //!
 //! - The master clock drives the loop.
 //! - The PPU ticks every master clock division (1 dot per call).

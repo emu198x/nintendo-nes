@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 """Build synthetic, fully-free Nintendo cartridges that prove a machine boots.
 
-The NES and the Game Boy declare no firmware in their profiles: a cartridge
-is all they need to run. So "does it boot" can be answered with no
-commercial ROM — but only with a cartridge the project is free to ship.
-This builds one for each.
+The NES declares no firmware in its profile: a cartridge is all it needs to
+run. So "does it boot" can be answered with no commercial ROM — but only
+with a cartridge the project is free to ship. This builds one.
 
 Companion to `test-data/sega/synthetic-cart/` and to the synthetic C64
 KERNAL, and generated for the same reason: the claim that matters most is
 the one public CI can least often check, because booting normally needs
 firmware nobody may redistribute.
 
-## What each cartridge proves
+## What the cartridge proves
 
-The smallest program that cannot pass by accident. Each sets the machine's
+The smallest program that cannot pass by accident. It sets the machine's
 backdrop to a colour its power-on state does not hold, enables the
 display, and spins. A test then asserts the whole screen is that colour.
 
@@ -26,6 +25,7 @@ machine that hangs or never fetches shows its power-on colour instead.
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -97,68 +97,33 @@ def build_nes() -> bytes:
     return bytes(header) + bytes(prg) + chr_rom
 
 
-# ---------------------------------------------------------------------------
-# Game Boy
-# ---------------------------------------------------------------------------
-
-GB_ROM_SIZE = 32 * 1024
-GB_ENTRY = 0x0150  # just past the header
-
-# The cartridge loads a palette whose colour 0 is the darkest shade. The
-# power-on palette register is zero, which is the lightest, so a machine
-# that never ran shows white where this shows black.
-GB_BGP = 0xFF  # every index -> shade 3
-
-
-def gb_program() -> bytes:
-    """SM83: turn the LCD off, set the palette, turn it back on, spin."""
-    code = bytearray()
-    code += bytes([0xF3])  # di
-    code += bytes([0x31, 0xFE, 0xFF])  # ld sp, $FFFE
-    # LCDC ($FF40) = 0: the palette and LCD enable must not be changed
-    # mid-frame, and the hardware only guarantees that with the LCD off.
-    code += bytes([0xAF])  # xor a
-    code += bytes([0xE0, 0x40])  # ldh ($40), a
-    # BGP ($FF47) = $FF: every background index maps to the darkest shade.
-    code += bytes([0x3E, GB_BGP])  # ld a, $FF
-    code += bytes([0xE0, 0x47])  # ldh ($47), a
-    # LCDC = $91: LCD on, background on, tile data at $8000.
-    code += bytes([0x3E, 0x91])  # ld a, $91
-    code += bytes([0xE0, 0x40])  # ldh ($40), a
-    code += bytes([0x18, 0xFE])  # jr $
-    return bytes(code)
-
-
-def build_game_boy() -> bytes:
-    rom = bytearray(b"\x00" * GB_ROM_SIZE)
-    # $0100: the entry point the boot ROM jumps to.
-    rom[0x0100:0x0104] = bytes([0x00, 0xC3, GB_ENTRY & 0xFF, GB_ENTRY >> 8])
-    code = gb_program()
-    rom[GB_ENTRY : GB_ENTRY + len(code)] = code
-
-    rom[0x0134:0x0143] = b"SYNTHETIC BOOT\x00"
-    rom[0x0147] = 0x00  # ROM only
-    rom[0x0148] = 0x00  # 32 KB
-    rom[0x0149] = 0x00  # no RAM
-
-    # Header checksum over $0134-$014C. A real boot ROM refuses to start a
-    # cartridge that fails it, so it is set even where ours does not check.
-    checksum = 0
-    for byte in rom[0x0134:0x014D]:
-        checksum = (checksum - byte - 1) & 0xFF
-    rom[0x014D] = checksum
-    return bytes(rom)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, default=Path(__file__).parent)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="rebuild and compare instead of writing",
+    )
     args = parser.parse_args()
 
-    for name, image in (("nes.nes", build_nes()), ("game-boy.gb", build_game_boy())):
+    images = (("nes.nes", build_nes()),)
+    drifted = []
+    for name, image in images:
         path = args.out_dir / name
-        path.write_bytes(image)
-        print(f"wrote {path} ({len(image)} bytes)")
+        if args.check:
+            if (path.read_bytes() if path.exists() else b"") != image:
+                drifted.append(name)
+        else:
+            path.write_bytes(image)
+            print(f"wrote {path} ({len(image)} bytes)")
+
+    if drifted:
+        print(f"cartridges have drifted: {', '.join(drifted)}", file=sys.stderr)
+        print("Run `python3 build-synthetic-cart.py` and commit.", file=sys.stderr)
+        return 1
+    if args.check:
+        print(f"cartridges are current ({len(images)})")
     return 0
 
 

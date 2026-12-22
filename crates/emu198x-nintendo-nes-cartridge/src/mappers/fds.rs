@@ -750,6 +750,16 @@ mod tests {
     }
 
     #[test]
+    fn a_side_that_would_read_back_as_a_header_is_not_exported() {
+        // A program can write anything to a disk, a header's bytes included.
+        let mut fds = Fds::new(&[], &[b"FDS\x1A".to_vec()]);
+        let error = fds.image().expect_err("the file would not read back");
+        assert!(error.contains("fwNES header"), "{error}");
+        fds.file_header = true;
+        assert!(fds.image().is_ok(), "a header tells them apart");
+    }
+
+    #[test]
     fn sound_registers_reach_the_audio_unit() {
         let mut fds = Fds::new(&[], &[side(b"")]);
         fds.cpu_write(0x4080, 0x80 | 20);

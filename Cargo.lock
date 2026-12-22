@@ -355,9 +355,9 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "format198x-nintendo-famicom-fds"
-version = "0.1.1"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89aefb2bce423dd39560c1016bfd6c9acfd76d83b98b7cc093ffba989a495aec"
+checksum = "6f3699ca0cfc80dd808b5893e59a6d61c770f9da73283e6e3b1fab7cb2b2a3c8"
 
 [[package]]
 name = "format198x-nintendo-nes-ines"

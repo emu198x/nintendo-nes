@@ -249,6 +249,13 @@ fn uxrom_switches_low_prg_bank_and_fixes_high_bank() {
 
     assert_eq!(mapper.cpu_read(0x8001), 3);
     assert_eq!(mapper.cpu_read(0xC001), 7);
+
+    let windows: Vec<_> = mapper
+        .prg_windows()
+        .into_iter()
+        .map(|window| (window.base, window.size, window.bank))
+        .collect();
+    assert_eq!(windows, [(0x8000, 0x4000, 3), (0xC000, 0x4000, 7)]);
 }
 
 #[test]

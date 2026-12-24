@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::mapper::{Mapper, Mirroring, PpuCartridge};
+use crate::mapper::{Mapper, Mirroring, PpuCartridge, PrgWindow};
 use crate::snapshot::MapperSnapshot;
 
 /// UxROM (Mapper 2): one switchable 16 KiB PRG bank and one fixed
@@ -66,6 +66,23 @@ impl PpuCartridge for UxRom {
 }
 
 impl Mapper for UxRom {
+    fn prg_windows(&self) -> Vec<PrgWindow> {
+        let banks = self.prg_bank_count();
+        [
+            (0x8000, usize::from(self.prg_bank) % banks),
+            (0xC000, banks - 1),
+        ]
+        .into_iter()
+        .filter_map(|(base, bank)| {
+            Some(PrgWindow {
+                base,
+                size: 0x4000,
+                bank: u16::try_from(bank).ok()?,
+            })
+        })
+        .collect()
+    }
+
     fn cpu_read(&self, addr: u16) -> u8 {
         match addr {
             0x8000..=0xBFFF => {

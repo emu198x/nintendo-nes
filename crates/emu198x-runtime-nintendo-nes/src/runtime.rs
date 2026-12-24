@@ -5,7 +5,8 @@ use emu198x_common_nintendo_nes::{ApuChannel, AudioControls, FB_HEIGHT, FB_WIDTH
 use emu198x_nintendo_nes_cartridge::{Fds, Mapper, parse_ines};
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FramePacket, HostIo, MachineCore, MachineError,
-    MachineProfile, MachineTime, MediaKind, MediaSet, ResetKind, RunResult, StopReason,
+    MachineProfile, MachineTime, MediaKind, MediaSet, MemoryWindow, ResetKind, RunResult,
+    StopReason,
 };
 
 use crate::input::apply_input_event;
@@ -589,6 +590,23 @@ impl NesRuntime {
 }
 
 impl MachineCore for NesRuntime {
+    /// The cartridge's PRG banks. A window's number is its address divided
+    /// by its size, as ca65 and ld65 programs' debug files count them.
+    fn memory_windows(&self) -> Vec<MemoryWindow> {
+        self.machine
+            .iter()
+            .flat_map(|machine| machine.mapper().prg_windows())
+            .filter_map(|window| {
+                Some(MemoryWindow {
+                    slot: u8::try_from(window.base.checked_div(window.size)?).ok()?,
+                    page: window.bank,
+                    base: u32::from(window.base),
+                    size: u32::from(window.size),
+                })
+            })
+            .collect()
+    }
+
     fn set_machine<Q: emu198x_shell::SessionQueryProvider<Self>>(
         session: &mut emu198x_shell::HeadlessSession<Self, Q>,
         machine: &str,

@@ -31,6 +31,17 @@ pub use emu198x_ricoh_ppu_2c02::{Mirroring, PpuCartridge};
 
 use crate::snapshot::MapperSnapshot;
 
+/// A stretch of CPU address space showing one PRG ROM bank.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PrgWindow {
+    /// The CPU address the window starts at.
+    pub base: u16,
+    /// The window's length in bytes, which is the bank size too.
+    pub size: u16,
+    /// The bank, counting banks of this size from the start of PRG ROM.
+    pub bank: u16,
+}
+
 // ─── Mapper trait ──────────────────────────────────────────────────
 
 /// Cartridge mapper: translates CPU addresses in `$4020-$FFFF` and
@@ -70,6 +81,15 @@ use crate::snapshot::MapperSnapshot;
 ///   [nes-clock-topology.md](../../../decisions/nes-clock-topology.md#pin-contracts)
 ///   for the rationale.
 pub trait Mapper: Send + PpuCartridge {
+    /// Which PRG ROM banks the CPU sees now, so a debugger can tell apart
+    /// code from different banks at one address.
+    ///
+    /// Default: none, for a board that has no PRG banks or doesn't report
+    /// them yet.
+    fn prg_windows(&self) -> Vec<PrgWindow> {
+        Vec::new()
+    }
+
     /// CPU-side bus read. Called by the machine layer's `cpu_read`
     /// for addresses in `$4020-$FFFF`. Returns the byte the
     /// cartridge would drive onto the CPU data bus.

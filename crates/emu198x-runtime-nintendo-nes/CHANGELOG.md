@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.1](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.54.0...emu198x-runtime-nintendo-nes-v0.54.1) - 2026-12-24
+
+### Added
+
+- tell the debugger which PRG bank is switched in
+
 ## [0.54.0](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.53.4...emu198x-runtime-nintendo-nes-v0.54.0) - 2026-12-22
 
 ### Added

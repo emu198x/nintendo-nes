@@ -5,12 +5,12 @@ edition.workspace = true
 # Published, and versioned on its own, since 2026-12-10, when its family
 # moved to its own repository
 # (decisions/workspace-shape.md, § Amendment 2026-11-02).
-version = "0.53.4"
+version = "0.53.5"
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-nintendo-nes-cartridge = { path = "../emu198x-nintendo-nes-cartridge", version = "0.53.4" }
+emu198x-nintendo-nes-cartridge = { path = "../emu198x-nintendo-nes-cartridge", version = "0.53.5" }
 emu198x-mos-6502 = "0.6.1"
 emu198x-ricoh-apu-2a03 = "0.6.2"
 emu198x-ricoh-ppu-2c02 = "0.1.2"

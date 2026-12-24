@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.5](https://github.com/emu198x/nintendo-nes/compare/emu198x-common-nintendo-nes-v0.53.4...emu198x-common-nintendo-nes-v0.53.5) - 2026-12-24
+
+### Dependencies
+
+- updated the following local packages: emu198x-nintendo-nes-cartridge
+
 ## [0.53.4](https://github.com/emu198x/nintendo-nes/compare/emu198x-common-nintendo-nes-v0.53.3...emu198x-common-nintendo-nes-v0.53.4) - 2026-12-22
 
 ### Fixed

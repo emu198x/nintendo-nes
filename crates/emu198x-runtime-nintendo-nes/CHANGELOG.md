@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.4](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.54.3...emu198x-runtime-nintendo-nes-v0.54.4) - 2026-12-28
+
+### Fixed
+
+- load older saved states of MMC5 games
+
 ## [0.54.3](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.54.2...emu198x-runtime-nintendo-nes-v0.54.3) - 2026-12-28
 
 ### Dependencies

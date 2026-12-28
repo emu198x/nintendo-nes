@@ -53,6 +53,7 @@ pub mod format;
 pub mod mapper;
 pub mod mappers;
 pub mod snapshot;
+pub mod snapshot_layout;
 
 pub use format::{CartridgeHeader, ParsedCartridge, parse_ines};
 pub use mapper::{DiskDrive, Mapper, Mirroring, PpuCartridge, PrgWindow};

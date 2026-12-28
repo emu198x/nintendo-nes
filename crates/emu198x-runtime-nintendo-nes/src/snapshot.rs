@@ -7,13 +7,18 @@
 
 use crate::Nes;
 use emu198x_common_nintendo_nes::NesSnapshot;
+use emu198x_nintendo_nes_cartridge::snapshot_layout::with_layout_before_mmc5_ppu_settings;
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
 use crate::runtime::NesRuntime;
 
-/// Version 3 retains the CPU open-bus latch; older values are unrecoverable.
-const SNAPSHOT_VERSION: u16 = 3;
+/// Version 4 keeps the PPU settings MMC5 snoops.
+const SNAPSHOT_VERSION: u16 = 4;
+
+/// The oldest version that can be restored. Version 3 retains the CPU
+/// open-bus latch; in older saves it is unrecoverable.
+const OLDEST_SNAPSHOT_VERSION: u16 = 3;
 
 /// Persistable NES runtime envelope. Wraps the machine's chip
 /// snapshot (when present) with the surrounding runtime context
@@ -60,20 +65,25 @@ pub(crate) fn decode(runtime: &mut NesRuntime, bytes: &[u8]) -> Result<(), Machi
         postcard::take_from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
             reason: format!("decode failed: {reason}"),
         })?;
-    if version != SNAPSHOT_VERSION {
+    if !(OLDEST_SNAPSHOT_VERSION..=SNAPSHOT_VERSION).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported NES snapshot version {version}; expected {SNAPSHOT_VERSION}"
+                "unsupported NES snapshot version {version}; expected {OLDEST_SNAPSHOT_VERSION} to {SNAPSHOT_VERSION}"
             ),
         });
     }
-    let snapshot: NesRuntimeSnapshotV1 =
-        postcard::from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
-            reason: format!("decode failed: {reason}"),
-        })?;
-    debug_assert_eq!(snapshot.version, SNAPSHOT_VERSION);
+    let before_ppu_settings = version < 4;
+    let snapshot: Result<NesRuntimeSnapshotV1, _> = if before_ppu_settings {
+        with_layout_before_mmc5_ppu_settings(|| postcard::from_bytes(bytes))
+    } else {
+        postcard::from_bytes(bytes)
+    };
+    let snapshot = snapshot.map_err(|reason| MachineError::InvalidSnapshot {
+        reason: format!("decode failed: {reason}"),
+    })?;
+    debug_assert_eq!(snapshot.version, version);
 
-    let machine = snapshot
+    let mut machine = snapshot
         .machine
         .map(|state| Nes::from_snapshot(state, runtime.model().machine_region()))
         .transpose()
@@ -87,6 +97,15 @@ pub(crate) fn decode(runtime: &mut NesRuntime, bytes: &[u8]) -> Result<(), Machi
         return Err(MachineError::InvalidSnapshot {
             reason: "snapshot region does not match the selected NES model".to_owned(),
         });
+    }
+
+    if before_ppu_settings && let Some(machine) = &mut machine {
+        // The PPU has the same settings, so a cartridge that snoops them can
+        // be told again.
+        let (ctrl, mask) = (machine.ppu().ctrl(), machine.ppu().mask());
+        let mapper = machine.mapper_mut();
+        mapper.notify_ppu_register_write(0x2000, ctrl);
+        mapper.notify_ppu_register_write(0x2001, mask);
     }
 
     runtime.set_time(MachineTime::new(snapshot.time));
@@ -144,6 +163,48 @@ mod fidelity_tests {
         runtime.reset(ResetKind::Hard);
         assert_eq!(runtime.time(), MachineTime::new(123));
         assert_eq!(runtime.snapshot().expect("live state after reset"), before);
+    }
+
+    /// A version 3 save has no copy of the PPU settings MMC5 snoops. Restoring
+    /// one must find them in the PPU, and give the machine a version 4 save of
+    /// the same moment gives.
+    #[test]
+    fn a_version_3_mmc5_save_restores_the_same_machine() {
+        use super::{NesRuntime, NesRuntimeSnapshotRefV1, with_layout_before_mmc5_ppu_settings};
+        use crate::Model;
+        use emu198x_nintendo_nes_cartridge::Mmc5;
+        use emu198x_shell::MachineCore;
+
+        for (ctrl, mask) in [(0x20, 0x1e), (0x20, 0x00), (0x00, 0x18), (0x00, 0x00)] {
+            let mut live = Nes::new(Box::new(Mmc5::new(vec![0xea; 32 * 1024], vec![0; 8192])));
+            // The PPU ignores these registers until its first pre-render line.
+            live.run_frame();
+            live.ppu.cpu_write(0x2000, ctrl, live.mapper.as_mut());
+            live.ppu.cpu_write(0x2001, mask, live.mapper.as_mut());
+            live.run_frame();
+            assert_eq!((live.ppu.ctrl(), live.ppu.mask()), (ctrl, mask));
+
+            let save = |version| {
+                postcard::to_allocvec(&NesRuntimeSnapshotRefV1 {
+                    version,
+                    time: 456,
+                    cartridge_mapper: Some(5),
+                    cartridge_bytes: None,
+                    machine: Some(live.snapshot()),
+                })
+                .expect("encode")
+            };
+            let new = save(4);
+            let old = with_layout_before_mmc5_ppu_settings(|| save(3));
+            assert_eq!(old.len() + 2, new.len(), "version 3 lacks both settings");
+
+            let mut runtime = NesRuntime::blank(Model::NesNtsc);
+            runtime.restore(&old).expect("restore the version 3 save");
+            assert!(
+                runtime.snapshot().expect("save again") == new,
+                "ctrl {ctrl:02x} mask {mask:02x}"
+            );
+        }
     }
 
     #[test]

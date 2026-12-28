@@ -175,9 +175,9 @@ pub struct Mmc5 {
     chr_banks: [u16; 12],
     chr_bank_high: u8,
     use_background_chr_regs: bool,
-    #[serde(default)]
+    #[serde(default, with = "crate::snapshot_layout::ppu_setting")]
     large_sprites: bool,
-    #[serde(default)]
+    #[serde(default, with = "crate::snapshot_layout::ppu_setting")]
     ppu_substitution_enabled: bool,
     irq_scanline: u8,
     irq_enabled: bool,

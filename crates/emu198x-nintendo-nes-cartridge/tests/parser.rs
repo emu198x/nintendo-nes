@@ -13,6 +13,8 @@ use emu198x_nintendo_nes_cartridge::{
     Nina001, PpuCartridge, Sunsoft4, UxRom, Vrc2a, parse_ines,
 };
 
+use emu198x_ricoh_ppu_2c02::PatternFetch;
+
 // ─── NROM ──────────────────────────────────────────────────────────
 
 #[test]
@@ -632,6 +634,40 @@ fn mmc5_chr_mode_3_maps_1k_banks() {
 
     assert_eq!(mapper.chr_read(0x0000), 3);
     assert_eq!(mapper.chr_read(0x0400), 5);
+}
+
+#[test]
+fn mmc5_selects_chr_by_fetch_during_8x16_rendering() {
+    let mut mapper = make_mmc5(4, 32);
+    mapper.cpu_write(0x5101, 3);
+    mapper.cpu_write(0x5120, 3);
+    mapper.cpu_write(0x5128, 5);
+
+    let addr = 0x0000;
+    let bg = PatternFetch::Background;
+    let sprite = PatternFetch::Sprite;
+
+    // 8x8 uses set A even when set B was written last.
+    mapper.notify_ppu_register_write(0x2001, 0x18);
+    mapper.notify_ppu_register_write(0x2008, 0x20);
+    assert_eq!(mapper.chr_read_rendering(addr, bg), 3);
+    assert_eq!(mapper.chr_read_rendering(addr, sprite), 3);
+    assert_eq!(mapper.chr_read(addr), 3);
+
+    mapper.notify_ppu_register_write(0x2000, 0x20);
+    assert_eq!(mapper.chr_read_rendering(addr, bg), 5);
+    assert_eq!(mapper.chr_read_rendering(addr, sprite), 3);
+    assert_eq!(mapper.chr_read(addr), 5);
+
+    // A write to set A switches PPUDATA but leaves the background in set B.
+    mapper.cpu_write(0x5120, 7);
+    assert_eq!(mapper.chr_read_rendering(addr, bg), 5);
+    assert_eq!(mapper.chr_read_rendering(addr, sprite), 7);
+    assert_eq!(mapper.chr_read(addr), 7);
+
+    mapper.notify_ppu_register_write(0x2001, 0x00);
+    mapper.notify_ppu_register_write(0x2009, 0x18);
+    assert_eq!(mapper.chr_read_rendering(addr, bg), 7);
 }
 
 #[test]

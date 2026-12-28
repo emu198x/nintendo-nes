@@ -2,6 +2,7 @@
 //! nametable mapping, fill mode, multiplier registers, plus pulse
 //! and PCM expansion audio.
 
+use emu198x_ricoh_ppu_2c02::PatternFetch;
 use serde::{Deserialize, Serialize};
 
 use crate::mapper::{Mapper, Mirroring, PpuCartridge};
@@ -174,6 +175,10 @@ pub struct Mmc5 {
     chr_banks: [u16; 12],
     chr_bank_high: u8,
     use_background_chr_regs: bool,
+    #[serde(default)]
+    large_sprites: bool,
+    #[serde(default)]
+    ppu_substitution_enabled: bool,
     irq_scanline: u8,
     irq_enabled: bool,
     irq_pending: bool,
@@ -224,6 +229,8 @@ impl Mmc5 {
             chr_banks: [0; 12],
             chr_bank_high: 0,
             use_background_chr_regs: false,
+            large_sprites: false,
+            ppu_substitution_enabled: false,
             irq_scanline: 0,
             irq_enabled: false,
             irq_pending: false,
@@ -325,9 +332,8 @@ impl Mmc5 {
         }
     }
 
-    fn chr_reg_for_addr(&self, addr: u16) -> u16 {
+    fn chr_reg_for_addr(&self, addr: u16, use_bg: bool) -> u16 {
         let addr = addr & 0x1FFF;
-        let use_bg = self.use_background_chr_regs;
         match self.chr_mode & 0x03 {
             0 => self.chr_banks[if use_bg { 11 } else { 7 }] & !0x07,
             1 => {
@@ -351,7 +357,7 @@ impl Mmc5 {
         }
     }
 
-    fn chr_index(&self, addr: u16) -> usize {
+    fn chr_index(&self, addr: u16, use_bg: bool) -> usize {
         let unit_size = match self.chr_mode & 0x03 {
             0 => 8192,
             1 => 4096,
@@ -361,7 +367,7 @@ impl Mmc5 {
         };
         let offset = usize::from(addr) & (unit_size - 1);
         let bank_count = (self.chr.len() / unit_size).max(1);
-        let bank = usize::from(self.chr_reg_for_addr(addr)) % bank_count;
+        let bank = usize::from(self.chr_reg_for_addr(addr, use_bg)) % bank_count;
         bank * unit_size + offset
     }
 
@@ -443,13 +449,32 @@ impl Mmc5 {
 
 impl PpuCartridge for Mmc5 {
     fn chr_read(&mut self, addr: u16) -> u8 {
-        self.chr[self.chr_index(addr)]
+        let use_bg = self.large_sprites && self.use_background_chr_regs;
+        self.chr[self.chr_index(addr, use_bg)]
+    }
+
+    fn chr_read_rendering(&mut self, addr: u16, fetch: PatternFetch) -> u8 {
+        let use_bg = self.large_sprites
+            && self.ppu_substitution_enabled
+            && fetch == PatternFetch::Background;
+        self.chr[self.chr_index(addr, use_bg)]
     }
 
     fn chr_write(&mut self, addr: u16, value: u8) {
         if self.chr_is_ram {
-            let index = self.chr_index(addr);
+            let use_bg = self.large_sprites && self.use_background_chr_regs;
+            let index = self.chr_index(addr, use_bg);
             self.chr[index] = value;
+        }
+    }
+
+    fn notify_ppu_register_write(&mut self, addr: u16, value: u8) {
+        // MMC5 snoops the fully decoded addresses on the CPU bus.
+        // https://www.nesdev.org/wiki/MMC5#NES_internal_state_monitoring
+        match addr {
+            0x2000 => self.large_sprites = value & 0x20 != 0,
+            0x2001 => self.ppu_substitution_enabled = value & 0x18 != 0,
+            _ => {}
         }
     }
 

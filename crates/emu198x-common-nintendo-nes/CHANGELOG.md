@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.7](https://github.com/emu198x/nintendo-nes/compare/emu198x-common-nintendo-nes-v0.53.6...emu198x-common-nintendo-nes-v0.53.7) - 2026-12-28
+
+### Fixed
+
+- deliver MMC5 scanline interrupts during rendering
+
 ## [0.53.6](https://github.com/emu198x/nintendo-nes/compare/emu198x-common-nintendo-nes-v0.53.5...emu198x-common-nintendo-nes-v0.53.6) - 2026-12-28
 
 ### Fixed

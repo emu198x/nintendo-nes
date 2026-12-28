@@ -99,6 +99,15 @@ fn output(r: &mut NesRuntime) -> Vec<u8> {
     }
     postcard::to_allocvec(&(fields, r.snapshot().expect("final save"))).expect("output bytes")
 }
+/// The recorded version 3 save as version 4 writes it. This cartridge's layout
+/// is the same in both, so only the leading version differs.
+fn as_version_4(version_3: &[u8]) -> Vec<u8> {
+    assert_eq!(version_3[0], 3, "recorded as version 3");
+    let mut save = version_3.to_vec();
+    save[0] = 4;
+    save
+}
+
 #[test]
 fn regional_boards_preserve_complete_saves_and_continued_output() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-data/nes/board-split-v3");
@@ -119,7 +128,8 @@ fn regional_boards_preserve_complete_saves_and_continued_output() {
             let old: (Fields, Vec<u8>) =
                 postcard::from_bytes(&std::fs::read(legacy).expect("v2 control"))
                     .expect("v2 packets");
-            let current: (Fields, Vec<u8>) = postcard::from_bytes(&expected).expect("v3 packets");
+            let current: (Fields, Vec<u8>) =
+                postcard::from_bytes(&expected).expect("current packets");
             assert!(
                 current.0 == old.0,
                 "{name}: original pixels, time and audio must not change"
@@ -141,14 +151,21 @@ fn regional_boards_preserve_complete_saves_and_continued_output() {
             }
             let original =
                 std::fs::read(root.join(format!("{name}.state"))).expect("original save");
-            assert!(saved == original, "{name}: complete original save");
+            assert!(
+                saved == as_version_4(&original),
+                "{name}: complete original save"
+            );
             let reference = std::fs::read(root.join(format!("{name}.output")))
                 .expect("original continued output");
+            let (fields, last_save): (Fields, Vec<u8>) =
+                postcard::from_bytes(&reference).expect("v3 packets");
+            let reference =
+                postcard::to_allocvec(&(fields, as_version_4(&last_save))).expect("v4 packets");
             assert!(expected == reference, "{name}: direct output");
             let mut restored = NesRuntime::blank(model);
             restored.restore(&original).expect("restore");
             assert!(
-                restored.snapshot().expect("reencoded") == original,
+                restored.snapshot().expect("reencoded") == as_version_4(&original),
                 "{name}: reencoded save"
             );
             assert_eq!(restored.input_devices(), devices);

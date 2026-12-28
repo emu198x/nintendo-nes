@@ -135,7 +135,7 @@ fn snapshot_round_trip_is_fixed_point_after_one_frame() -> Result<(), Box<dyn Er
     Ok(())
 }
 
-/// Seam 5 waypoint: NES snapshot envelope version is locked at 3.
+/// Seam 5 waypoint: NES snapshot envelope version is locked at 4.
 ///
 /// Postcard varint-encodes the leading `version: u16` field as a
 /// single byte (for value ≤ 127). A silent bump would change the
@@ -143,10 +143,11 @@ fn snapshot_round_trip_is_fixed_point_after_one_frame() -> Result<(), Box<dyn Er
 /// snapshots. Catches a regression where someone bumps the constant
 /// without an explicit decision.
 ///
-/// Version 3 retains the CPU open-bus latch omitted by v2; older saves
+/// Version 4 keeps the PPU settings MMC5 snoops, and still restores version
+/// 3. Version 3 retains the CPU open-bus latch omitted by v2; older saves
 /// cannot reproduce arbitrary CPU-phase execution and are refused.
 #[test]
-fn snapshot_envelope_version_is_locked_at_v3() -> Result<(), Box<dyn Error>> {
+fn snapshot_envelope_version_is_locked_at_v4() -> Result<(), Box<dyn Error>> {
     let rom = minimal_ines();
     let mut runtime = NesRuntime::blank(Model::NesNtsc);
     let mut media = MediaSet::new();
@@ -155,8 +156,8 @@ fn snapshot_envelope_version_is_locked_at_v3() -> Result<(), Box<dyn Error>> {
     let bytes = runtime.snapshot()?;
     assert!(!bytes.is_empty(), "snapshot must have a non-empty envelope");
     assert_eq!(
-        bytes[0], 3,
-        "NES snapshot envelope version should be 3 (got {})",
+        bytes[0], 4,
+        "NES snapshot envelope version should be 4 (got {})",
         bytes[0]
     );
     Ok(())

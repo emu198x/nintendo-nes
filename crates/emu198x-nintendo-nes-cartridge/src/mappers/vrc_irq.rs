@@ -68,15 +68,18 @@ impl VrcIrq {
         if !self.enabled {
             return;
         }
-        self.prescaler -= 3;
-        if self.cycle_mode || self.prescaler <= 0 {
-            if self.counter == 0xFF {
-                self.counter = self.reload;
-                self.pending = true;
-            } else {
-                self.counter += 1;
+        if !self.cycle_mode {
+            self.prescaler -= 3;
+            if self.prescaler > 0 {
+                return;
             }
             self.prescaler += PRESCALER_RELOAD;
+        }
+        if self.counter == 0xFF {
+            self.counter = self.reload;
+            self.pending = true;
+        } else {
+            self.counter += 1;
         }
     }
 
@@ -105,6 +108,19 @@ mod tests {
         assert!(!irq.pending());
         irq.cpu_tick();
         assert!(!irq.pending(), "acknowledging without A disables it");
+    }
+
+    #[test]
+    fn cycle_mode_can_count_for_longer_than_a_line() {
+        let mut irq = VrcIrq::default();
+        irq.set_reload(0x00);
+        irq.set_control(0x06);
+        for _ in 0..255 {
+            irq.cpu_tick();
+        }
+        assert!(!irq.pending());
+        irq.cpu_tick();
+        assert!(irq.pending());
     }
 
     #[test]

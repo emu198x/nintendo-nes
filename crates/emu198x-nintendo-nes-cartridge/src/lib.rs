@@ -65,6 +65,7 @@ pub use mappers::cnrom::CnRom;
 pub use mappers::colordreams::ColorDreams;
 pub use mappers::fds::Fds;
 pub use mappers::fme7::Fme7;
+pub use mappers::four_screen::FourScreen;
 pub use mappers::gxrom::GxRom;
 pub use mappers::mmc1::Mmc1;
 pub use mappers::mmc3::Mmc3;

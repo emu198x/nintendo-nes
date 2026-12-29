@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.53.9](https://github.com/emu198x/nintendo-nes/compare/emu198x-common-nintendo-nes-v0.53.8...emu198x-common-nintendo-nes-v0.53.9) - 2026-12-29
+## [0.54.0](https://github.com/emu198x/nintendo-nes/compare/emu198x-common-nintendo-nes-v0.53.8...emu198x-common-nintendo-nes-v0.54.0) - 2026-12-29
 
 ### Performance
 
 - Run the NES with 35-60% less processor time
+
+### Dependencies
+
+- [**breaking**] moved to emu198x-nintendo-nes-cartridge 0.54.0
 
 ## [0.53.8](https://github.com/emu198x/nintendo-nes/compare/emu198x-common-nintendo-nes-v0.53.7...emu198x-common-nintendo-nes-v0.53.8) - 2026-12-28
 

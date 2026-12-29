@@ -238,6 +238,18 @@ impl Mapper for Vrc4 {
         self.irq.pending()
     }
 
+    fn quiet_cycles(&self) -> u32 {
+        if self.irq_present {
+            self.irq.quiet_cycles()
+        } else {
+            u32::MAX
+        }
+    }
+
+    fn is_clocked(&self) -> bool {
+        self.irq_present
+    }
+
     fn cpu_tick(&mut self) {
         if self.irq_present {
             self.irq.cpu_tick();

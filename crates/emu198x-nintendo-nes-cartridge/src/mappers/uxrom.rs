@@ -66,6 +66,14 @@ impl PpuCartridge for UxRom {
 }
 
 impl Mapper for UxRom {
+    fn quiet_cycles(&self) -> u32 {
+        u32::MAX
+    }
+
+    fn is_clocked(&self) -> bool {
+        false
+    }
+
     fn prg_windows(&self) -> Vec<PrgWindow> {
         let banks = self.prg_bank_count();
         [

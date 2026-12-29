@@ -301,6 +301,14 @@ impl Mapper for Namco163 {
         self.irq_pending
     }
 
+    fn quiet_cycles(&self) -> u32 {
+        let count = self.irq_counter & 0x7FFF;
+        if self.irq_pending || self.irq_counter & 0x8000 == 0 || count == 0x7FFF {
+            return u32::MAX;
+        }
+        u32::from(0x7FFF - count) - 1
+    }
+
     fn cpu_tick(&mut self) {
         if self.irq_counter & 0x8000 != 0 && self.irq_counter & 0x7FFF != 0x7FFF {
             self.irq_counter += 1;

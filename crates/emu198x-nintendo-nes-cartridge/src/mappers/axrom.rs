@@ -54,6 +54,14 @@ impl PpuCartridge for AxRom {
 }
 
 impl Mapper for AxRom {
+    fn quiet_cycles(&self) -> u32 {
+        u32::MAX
+    }
+
+    fn is_clocked(&self) -> bool {
+        false
+    }
+
     fn cpu_read(&self, addr: u16) -> u8 {
         match addr {
             0x8000..=0xFFFF => {

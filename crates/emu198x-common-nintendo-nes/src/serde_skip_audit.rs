@@ -50,8 +50,11 @@ const EXPECTED_SERDE_SKIPS: &[SerdeSkipAudit] = &[
     },
     SerdeSkipAudit {
         path: "crates/emu198x-ricoh-apu-2a03/src/lib.rs",
-        expected: 4,
-        justification: "Four `&'static` region-dependent timing tables \
+        expected: 6,
+        justification: "The output sample rate belongs to the host, and the \
+                        current mix is worked out again from the channel \
+                        levels on the next tick. The other four are \
+                        `&'static` region-dependent timing tables \
                         (noise period, DMC rate, 4-step and 5-step frame \
                         counter sequences). Rehydrated by `Apu::after_restore` \
                         from the serialized `region` field. Without it, PAL \

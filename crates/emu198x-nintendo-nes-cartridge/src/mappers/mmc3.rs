@@ -253,6 +253,26 @@ impl Mapper for Mmc3 {
         self.irq_pending
     }
 
+    /// The counter interrupts when it reaches zero, and A12's filter keeps its
+    /// clocks at least [`A12_FILTER_CYCLES`] apart.
+    fn quiet_cycles(&self) -> u32 {
+        /// Master units in a CPU cycle on PAL, the longer.
+        const CPU_UNITS: u32 = 16;
+        if self.irq_pending || !self.irq_enabled {
+            return u32::MAX;
+        }
+        let clocks_before = if self.irq_counter == 0 || self.irq_reload_flag {
+            self.irq_latch
+        } else {
+            self.irq_counter - 1
+        };
+        u32::from(clocks_before) * A12_FILTER_CYCLES as u32 / CPU_UNITS
+    }
+
+    fn is_clocked(&self) -> bool {
+        false
+    }
+
     fn save_ram(&self) -> &[u8] {
         &self.prg_ram
     }

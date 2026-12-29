@@ -131,6 +131,24 @@ pub trait Mapper: Send + PpuCartridge {
         false
     }
 
+    /// How many CPU cycles are sure to pass before [`Self::irq_pending`] next
+    /// changes, if the CPU only reads PRG at `$6000-$FFFF`. The machine lets the
+    /// CPU run that far ahead of the board and the PPU, then brings them up to
+    /// it before the CPU does anything else.
+    ///
+    /// The PPU catches up before the board's [`Self::cpu_tick`]s. So a board may
+    /// return more than 0, the default, only if neither affects the other and
+    /// neither affects those reads.
+    fn quiet_cycles(&self) -> u32 {
+        0
+    }
+
+    /// Whether [`Self::cpu_tick`] or [`Self::expansion_audio_sample`] does
+    /// anything. A machine need not call them on a board that says not.
+    fn is_clocked(&self) -> bool {
+        true
+    }
+
     /// Advance mapper-local CPU-cycle state such as expansion audio or
     /// no-PPU-read timers.
     fn cpu_tick(&mut self) {}

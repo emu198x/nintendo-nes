@@ -88,6 +88,14 @@ impl PpuCartridge for Mmc2Mmc4 {
 }
 
 impl Mapper for Mmc2Mmc4 {
+    fn quiet_cycles(&self) -> u32 {
+        u32::MAX
+    }
+
+    fn is_clocked(&self) -> bool {
+        false
+    }
+
     fn cpu_read(&self, addr: u16) -> u8 {
         let addr = usize::from(addr);
         let switch_end = if self.mmc4 { 0xc000 } else { 0xa000 };

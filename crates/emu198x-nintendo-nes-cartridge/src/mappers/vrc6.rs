@@ -321,6 +321,10 @@ impl Mapper for Vrc6 {
         self.irq.pending()
     }
 
+    fn quiet_cycles(&self) -> u32 {
+        self.irq.quiet_cycles()
+    }
+
     fn cpu_tick(&mut self) {
         self.irq.cpu_tick();
         if !self.halt {

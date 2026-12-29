@@ -111,6 +111,14 @@ impl Mapper for FourScreen {
         self.board.irq_pending()
     }
 
+    fn quiet_cycles(&self) -> u32 {
+        self.board.quiet_cycles()
+    }
+
+    fn is_clocked(&self) -> bool {
+        self.board.is_clocked()
+    }
+
     fn cpu_tick(&mut self) {
         self.board.cpu_tick();
     }

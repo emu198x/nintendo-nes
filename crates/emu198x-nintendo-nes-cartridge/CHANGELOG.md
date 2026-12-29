@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.0](https://github.com/emu198x/nintendo-nes/compare/emu198x-nintendo-nes-cartridge-v0.53.8...emu198x-nintendo-nes-cartridge-v0.54.0) - 2026-12-29
+
+### Fixed
+
+- [**breaking**] Give four-screen cartridges their own nametable memory
+- Let Konami interrupt counters run past 97 cycles in cycle mode
+
+### Performance
+
+- Run the NES with 35-60% less processor time
+
 ## [0.53.8](https://github.com/emu198x/nintendo-nes/compare/emu198x-nintendo-nes-cartridge-v0.53.7...emu198x-nintendo-nes-cartridge-v0.53.8) - 2026-12-28
 
 ### Fixed

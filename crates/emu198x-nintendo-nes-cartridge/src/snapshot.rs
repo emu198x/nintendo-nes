@@ -6,9 +6,11 @@
 //! state has been deserialised.
 
 use serde::{Deserialize, Serialize};
+use serde_big_array::BigArray;
 
 use crate::mapper::Mapper;
 use crate::mappers::fds::Fds;
+use crate::mappers::four_screen::{FourScreen, VRAM_SIZE};
 use crate::mappers::{
     action53::Action53, axrom::AxRom, bxrom::BxRom, camerica::Camerica, cnrom::CnRom,
     colordreams::ColorDreams, gxrom::GxRom, mmc1::Mmc1, mmc3::Mmc3, mmc5::Mmc5, nina001::Nina001,
@@ -68,6 +70,14 @@ pub enum MapperSnapshot {
     Mmc2(Mmc2Mmc4),
     /// Mapper 10.
     Mmc4(Mmc2Mmc4),
+    /// Any board with four-screen memory beside it.
+    FourScreen {
+        /// The board itself.
+        board: Box<MapperSnapshot>,
+        /// The nametable RAM on the cartridge.
+        #[serde(with = "BigArray")]
+        vram: [u8; VRAM_SIZE],
+    },
 }
 
 /// Rebuild a boxed mapper from a previously exported mapper snapshot.
@@ -96,5 +106,8 @@ pub fn mapper_from_snapshot(snapshot: MapperSnapshot) -> Box<dyn Mapper> {
         MapperSnapshot::Fds(mapper) => mapper,
         MapperSnapshot::GxRom(mapper) => Box::new(mapper),
         MapperSnapshot::Mmc2(mapper) | MapperSnapshot::Mmc4(mapper) => Box::new(mapper),
+        MapperSnapshot::FourScreen { board, vram } => {
+            Box::new(FourScreen::from_snapshot(*board, vram))
+        }
     }
 }

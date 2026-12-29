@@ -16,7 +16,10 @@ use crate::mappers::{
     colordreams::ColorDreams, gxrom::GxRom, mmc1::Mmc1, mmc3::Mmc3, mmc5::Mmc5, nina001::Nina001,
     nrom::Nrom, sunsoft4::Sunsoft4, uxrom::UxRom, vrc2a::Vrc2a, vrc4::Vrc4,
 };
-use crate::mappers::{fme7::Fme7, mmc2_mmc4::Mmc2Mmc4, namco163::Namco163, vrc6::Vrc6, vrc7::Vrc7};
+use crate::mappers::{
+    fme7::Fme7, four_screen::FourScreen, mmc2_mmc4::Mmc2Mmc4, namco163::Namco163, vrc6::Vrc6,
+    vrc7::Vrc7,
+};
 
 /// Parsed iNES header fields. Both iNES 1.0 and NES 2.0 files map
 /// onto this struct; the NES 2.0 upper nibbles are folded into the
@@ -165,6 +168,17 @@ pub fn parse_ines(data: &[u8]) -> Result<ParsedCartridge, String> {
             ));
         }
     };
+
+    // These boards leave the nametables to the console, and four-screen memory
+    // sits beside them. The others drive or switch the nametables themselves.
+    if mirroring == Mirroring::FourScreen
+        && matches!(
+            header.mapper_number,
+            0 | 2 | 3 | 4 | 9 | 10 | 11 | 34 | 66 | 71
+        )
+    {
+        mapper = Box::new(FourScreen::new(mapper));
+    }
 
     // The iNES trainer initializes $7000-$71FF before the CPU starts.
     // Use the existing RAM backing directly: power-on mapper write protection

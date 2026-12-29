@@ -13,6 +13,7 @@ pub mod colordreams;
 pub mod fds;
 pub mod fds_audio;
 pub mod fme7;
+pub mod four_screen;
 pub mod gxrom;
 pub mod mmc1;
 pub mod mmc2_mmc4;

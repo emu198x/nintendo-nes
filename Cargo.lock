@@ -204,6 +204,7 @@ dependencies = [
  "emu198x-ricoh-ppu-2c02",
  "emu198x-test-skip",
  "format198x-nintendo-famicom-fds",
+ "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -255,18 +256,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ricoh-apu-2a03"
-version = "0.6.2"
+version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5115c979e2d2c7f3f1c53308a4e0534bec3acae3c495d8157f77a6b87defc560"
+checksum = "86388f6ca313c6e8496d655dbdaa20fd43958ca5360157ecd225362289b36055"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-ricoh-ppu-2c02"
-version = "0.1.4"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a0e7b7a680cf715b549d1904577f8c578472a9ac94399d6ca9c6f40ab5abeef"
+checksum = "95988418270ccf464938874d68a3854965c3f41f9b42d915a7fb34a352effd22"
 dependencies = [
  "serde",
  "serde-big-array",

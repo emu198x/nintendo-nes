@@ -184,6 +184,13 @@ impl Mapper for Fme7 {
         self.irq_pending
     }
 
+    fn quiet_cycles(&self) -> u32 {
+        if self.irq_pending || !self.irq_enabled || !self.counter_enabled {
+            return u32::MAX;
+        }
+        u32::from(self.counter)
+    }
+
     fn cpu_tick(&mut self) {
         if self.counter_enabled {
             self.counter = self.counter.wrapping_sub(1);

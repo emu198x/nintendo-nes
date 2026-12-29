@@ -533,6 +533,94 @@ impl Nes {
         self.ppu.flush_nmi_line();
     }
 
+    /// Advance at least one dot: the CPU alone for as long as nothing could
+    /// interrupt it and it leaves the other chips be, and then the other chips
+    /// up to it. The result is the same as that many [`Self::tick`]s.
+    fn run_ahead(&mut self) {
+        let quiet = self.quiet_cycles();
+        if quiet == 0 {
+            // Nothing sees the PPU between here and the next CPU cycle, unless
+            // it finishes the frame.
+            let (dot, cpu) = (self.region.dot_units(), self.region.cpu_units());
+            let dots = (cpu - 1 - self.cpu_phase) / dot;
+            if dots > 0 && u64::from(self.ppu.quiet_dots()) > dots {
+                self.master_clock += dots;
+                self.internal_master_clock += dots * dot;
+                self.cpu_phase += dots * dot;
+                self.ppu
+                    .run(self.mapper.as_mut(), self.internal_master_clock - 1);
+            }
+            self.tick();
+            return;
+        }
+        // Nothing that drives these pins moves in a quiet stretch.
+        self.cpu.nmi = self.ppu.nmi;
+        self.cpu.irq = self.mapper.irq_pending() || self.apu.irq_pending();
+        let mut cycles = 0;
+        while cycles < quiet {
+            let addr = self.cpu.addr;
+            if self.cpu.rw {
+                if matches!(addr, 0x2000..=0x5FFF) {
+                    break;
+                }
+                self.cpu.data_in = self.cpu_read(addr);
+            } else {
+                if addr >= 0x2000 {
+                    break;
+                }
+                self.ram[usize::from(addr & 0x07FF)] = self.cpu.data;
+            }
+            self.cpu.tick();
+            cycles += 1;
+        }
+        if cycles == 0 {
+            self.tick();
+        } else {
+            self.catch_up(cycles);
+        }
+    }
+
+    /// How many CPU cycles are sure to pass before anything could interrupt
+    /// the CPU, take the bus from it or end the frame.
+    fn quiet_cycles(&self) -> u32 {
+        if self.sprite_dma_active || self.dmc_dma_active {
+            return 0;
+        }
+        let board = self.mapper.quiet_cycles();
+        if board == 0 {
+            return 0;
+        }
+        let dots = self.ppu.quiet_dots();
+        let units = self.cpu_phase + u64::from(dots) * self.region.dot_units();
+        ((units / self.region.cpu_units()) as u32)
+            .min(self.apu.quiet_cycles())
+            .min(board)
+    }
+
+    /// Bring the other chips up to the CPU, `cycles` ahead of them.
+    fn catch_up(&mut self, cycles: u32) {
+        let (dot, cpu) = (self.region.dot_units(), self.region.cpu_units());
+        let units = u64::from(cycles) * cpu - self.cpu_phase;
+        let dots = units.div_ceil(dot);
+        self.cpu_phase = dots * dot - units;
+        self.master_clock += dots;
+        self.internal_master_clock += dots * dot;
+        self.cpu_cycle_count += u64::from(cycles);
+        self.apu.cpu_cycle_odd = self.cpu_cycle_count & 1 != 0;
+        self.ppu
+            .run(self.mapper.as_mut(), self.internal_master_clock - 1);
+        if self.mapper.is_clocked() {
+            for _ in 0..cycles {
+                self.mapper.cpu_tick();
+                self.apu.expansion_audio = self.mapper.expansion_audio_sample();
+                self.apu.tick();
+            }
+        } else {
+            self.apu.expansion_audio = 0.0;
+            self.apu.run(cycles);
+        }
+    }
+
     /// Run until the PPU completes a frame (scanline wraps from
     /// pre-render to 0). Returns the number of master clock ticks.
     /// Complete the next native raster, including an initial partial field.
@@ -543,7 +631,7 @@ impl Nes {
         let pre = self.ppu.pre_render_line();
         loop {
             let before = self.ppu.scanline();
-            self.tick();
+            self.run_ahead();
             if before == pre && self.ppu.scanline() == 0 {
                 self.frame_count += 1;
                 return (self.master_clock - start, true);
@@ -563,8 +651,8 @@ impl Nes {
         let mut seen_vblank = false;
         let mut was_prerender = false;
 
+        self.tick();
         loop {
-            self.tick();
             let now_scanline = self.ppu.scanline();
             if now_scanline == 241 {
                 seen_vblank = true;
@@ -574,6 +662,8 @@ impl Nes {
                 break;
             }
             was_prerender = now_scanline == pre;
+            // This stops short of both scanlines, so none goes unseen.
+            self.run_ahead();
         }
 
         self.master_clock - start
@@ -1233,6 +1323,8 @@ impl Nes {
 
 // ─── Tests ─────────────────────────────────────────────────────────
 
+#[cfg(test)]
+mod run_ahead_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

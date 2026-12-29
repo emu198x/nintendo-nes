@@ -87,6 +87,14 @@ impl PpuCartridge for Vrc2a {
 }
 
 impl Mapper for Vrc2a {
+    fn quiet_cycles(&self) -> u32 {
+        u32::MAX
+    }
+
+    fn is_clocked(&self) -> bool {
+        false
+    }
+
     fn cpu_read(&self, addr: u16) -> u8 {
         match addr {
             0x6000..=0x6FFF => (addr >> 8) as u8 & 0xFE | (self.latch_6000 & 1),

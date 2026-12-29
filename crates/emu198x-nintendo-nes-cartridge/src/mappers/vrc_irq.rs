@@ -83,6 +83,20 @@ impl VrcIrq {
         }
     }
 
+    /// How many cycles can pass before the one that raises the IRQ.
+    #[must_use]
+    pub fn quiet_cycles(&self) -> u32 {
+        if !self.enabled || self.pending {
+            return u32::MAX;
+        }
+        let steps = u32::from(0xFF - self.counter);
+        if self.cycle_mode {
+            return steps;
+        }
+        let dots = self.prescaler.max(1) as u32 + steps * PRESCALER_RELOAD as u32;
+        dots.div_ceil(3) - 1
+    }
+
     /// Whether the IRQ line is asserted.
     #[must_use]
     pub fn pending(&self) -> bool {
@@ -121,6 +135,32 @@ mod tests {
         assert!(!irq.pending());
         irq.cpu_tick();
         assert!(irq.pending());
+    }
+
+    #[test]
+    fn quiet_cycles_stop_just_short_of_the_interrupt() {
+        for (control, reload) in [
+            (6, 0x00),
+            (6, 0xFF),
+            (2, 0xF0),
+            (2, 0xFF),
+            (7, 0x80),
+            (3, 0xFC),
+        ] {
+            let mut irq = VrcIrq::default();
+            irq.set_reload(reload);
+            irq.set_control(control);
+            for _ in 0..4 {
+                for _ in 0..irq.quiet_cycles() {
+                    irq.cpu_tick();
+                    assert!(!irq.pending(), "control {control}, reload {reload:02X}");
+                }
+                irq.cpu_tick();
+                assert!(irq.pending(), "control {control}, reload {reload:02X}");
+                assert_eq!(irq.quiet_cycles(), u32::MAX);
+                irq.pending = false;
+            }
+        }
     }
 
     #[test]

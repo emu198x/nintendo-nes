@@ -163,3 +163,22 @@ fn restore_repopulates_rgba_framebuffer() {
         .expect("frame should run after restore");
     assert!(restored.machine().expect("loaded").frame_count() >= 1);
 }
+
+#[test]
+fn a_restored_state_brings_its_own_cartridge() {
+    let runtime = |rom: &[u8]| {
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new("cartridge-1", MediaKind::Cartridge, rom));
+        let mut runtime = NesRuntime::blank(Model::NesNtsc);
+        runtime.load_media(&media).expect("cartridge");
+        runtime
+    };
+    let first = minimal_ines();
+    let mut second = first.clone();
+    *second.last_mut().expect("ROM") ^= 1;
+    let mut console = runtime(&second);
+    assert_eq!(console.cartridge_bytes(), Some(&second[..]));
+    let state = runtime(&first).snapshot().expect("snapshot");
+    console.restore(&state).expect("restore");
+    assert_eq!(console.cartridge_bytes(), Some(&first[..]));
+}

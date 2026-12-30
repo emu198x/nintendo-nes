@@ -255,10 +255,11 @@ impl NesRuntime {
         self.cartridge_mapper
     }
 
-    /// Raw cartridge image bytes. Used by the snapshot module to
-    /// preserve the loaded cartridge across save/restore.
+    /// The cartridge image now in the console, as it was loaded. Restoring a
+    /// state puts in the cartridge the state was made with, so a host that
+    /// keeps a battery save can check that it still belongs to this one.
     #[must_use]
-    pub(crate) fn cartridge_bytes(&self) -> Option<&[u8]> {
+    pub fn cartridge_bytes(&self) -> Option<&[u8]> {
         self.cartridge_bytes.as_deref()
     }
 

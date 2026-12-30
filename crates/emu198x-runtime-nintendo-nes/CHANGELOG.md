@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.1](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.55.0...emu198x-runtime-nintendo-nes-v0.55.1) - 2026-12-30
+
+### Performance
+
+- run the NES with a tenth less processor time
+
 ## [0.55.0](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.54.4...emu198x-runtime-nintendo-nes-v0.55.0) - 2026-12-29
 
 ### Dependencies

@@ -50,7 +50,7 @@ fn old_and_future_prefixes_are_rejected_before_payload_decode_atomically() {
     for model in Model::ALL {
         let mut target = loaded(model);
         let before = target.snapshot().expect("before");
-        for version in [1u16, 2, 5, 99] {
+        for version in [1u16, 2, 6, 99] {
             let prefix = postcard::to_allocvec(&version).expect("prefix");
             let error = target
                 .restore(&prefix)

@@ -571,8 +571,8 @@ const SWEEP_DIRS: &[&str] = &[
 const UNSWEPT_DIRS: &[(&str, &str)] = &[
     (
         "mmc3_test",
-        "gated ROM-by-ROM in blargg_ppu.rs, which also records why 6-MMC6 \
-         is excluded (an MMC3B core cannot pass both it and 5-MMC3)",
+        "gated ROM-by-ROM in blargg_ppu.rs, which gives 6-MMC6 \
+         the NEC chip it needs (no one chip can pass both it and 5-MMC3)",
     ),
     (
         "pal_apu_tests",

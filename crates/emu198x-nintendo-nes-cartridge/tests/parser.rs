@@ -9,8 +9,8 @@ mod common;
 
 use common::{expect_err, make_ines, make_nes2};
 use emu198x_nintendo_nes_cartridge::{
-    Action53, AxRom, BxRom, Camerica, CnRom, ColorDreams, Mapper, Mirroring, Mmc1, Mmc3, Mmc5,
-    Nina001, PpuCartridge, Sunsoft4, UxRom, Vrc2a, parse_ines,
+    Action53, AxRom, BxRom, Camerica, CnRom, ColorDreams, Mapper, MapperSnapshot, Mirroring, Mmc1,
+    Mmc3, Mmc3Chip, Mmc5, Nina001, PpuCartridge, Sunsoft4, UxRom, Vrc2a, parse_ines,
 };
 
 use emu198x_ricoh_ppu_2c02::PatternFetch;
@@ -553,6 +553,117 @@ fn mmc3_irq_disable_acknowledges_pending_irq() {
     mapper.cpu_write(0xE000, 0);
 
     assert!(!mapper.irq_pending());
+}
+
+fn mmc3_with_latch(chip: Mmc3Chip, latch: u8) -> Mmc3 {
+    let mut mapper = Mmc3::with_chip(vec![0; 32 * 1024], vec![0; 8192], chip);
+    mapper.cpu_write(0xC000, latch);
+    mapper.cpu_write(0xC001, 0);
+    mapper.cpu_write(0xE001, 0);
+    mapper
+}
+
+/// Clock the counter once and say whether it interrupted, acknowledging it.
+fn mmc3_clock_interrupts(mapper: &mut Mmc3, clock: &mut u64) -> bool {
+    mmc3_a12_edge(mapper, clock);
+    let pending = mapper.irq_pending();
+    mapper.cpu_write(0xE000, 0);
+    mapper.cpu_write(0xE001, 0);
+    pending
+}
+
+#[test]
+fn only_an_nec_mmc3_interrupts_just_once_for_a_latch_of_0() {
+    for (chip, expected) in [
+        (Mmc3Chip::Sharp, [true; 4]),
+        (Mmc3Chip::Nec, [true, false, false, false]),
+        (Mmc3Chip::Mmc6, [true; 4]),
+    ] {
+        let mut mapper = mmc3_with_latch(chip, 0);
+        let mut clock = 0;
+        let heard = [(); 4].map(|()| mmc3_clock_interrupts(&mut mapper, &mut clock));
+        assert_eq!(heard, expected, "{chip:?}");
+        mapper.cpu_write(0xC001, 0);
+        assert!(
+            mmc3_clock_interrupts(&mut mapper, &mut clock),
+            "{chip:?}: asking for a reload interrupts again"
+        );
+    }
+}
+
+#[test]
+fn every_mmc3_interrupts_when_the_counter_runs_out() {
+    for chip in [Mmc3Chip::Sharp, Mmc3Chip::Nec, Mmc3Chip::Mmc6] {
+        let mut mapper = mmc3_with_latch(chip, 2);
+        let mut clock = 0;
+        let heard = [(); 6].map(|()| mmc3_clock_interrupts(&mut mapper, &mut clock));
+        assert_eq!(heard, [false, false, true, false, false, true], "{chip:?}");
+    }
+}
+
+#[test]
+fn the_nes_2_submapper_chooses_the_mmc3_chip() {
+    for (submapper, chip) in [
+        (0, Mmc3Chip::Sharp),
+        (1, Mmc3Chip::Mmc6),
+        (3, Mmc3Chip::Sharp),
+        (4, Mmc3Chip::Nec),
+    ] {
+        for nes2 in [true, false] {
+            let mut rom = b"NES\x1A\x02\x01\x40".to_vec();
+            rom.push(if nes2 { 0x08 } else { 0 });
+            rom.push(submapper << 4);
+            rom.resize(16 + 0x8000 + 0x2000, 0);
+            let parsed = parse_ines(&rom).expect("mapper 4");
+            let MapperSnapshot::Mmc3(board) = parsed.mapper.snapshot() else {
+                panic!("not an MMC3");
+            };
+            let expected = if nes2 { chip } else { Mmc3Chip::Sharp };
+            assert_eq!(board.chip(), expected, "submapper {submapper}, {nes2}");
+        }
+    }
+}
+
+#[test]
+fn the_mmc6_guards_each_half_of_its_ram() {
+    let mut m = Mmc3::with_chip(vec![0; 32 * 1024], vec![0; 8192], Mmc3Chip::Mmc6);
+    // $A001 does nothing until $8000 bit 5 turns the RAM on.
+    m.cpu_write(0xA001, 0xF0);
+    assert!(m.leaves_cpu_bus_open(0x7000));
+    m.cpu_write(0x8000, 0x20);
+    m.cpu_write(0xA001, 0xF0);
+    m.cpu_write(0x7000, 0x11);
+    m.cpu_write(0x7200, 0x22);
+    m.cpu_write(0x6000, 0x33);
+    assert!(m.leaves_cpu_bus_open(0x6000), "nothing is below $7000");
+    for mirror in (0x7000..=0x7FFF).step_by(0x400) {
+        assert_eq!(
+            (m.cpu_read(mirror), m.cpu_read(mirror + 0x200)),
+            (0x11, 0x22)
+        );
+    }
+    // The lower half for reading, the upper off: it reads as 0, and neither
+    // can be written, though the upper half's write enable is on.
+    m.cpu_write(0xA001, 0x60);
+    m.cpu_write(0x7000, 0x44);
+    m.cpu_write(0x7200, 0x55);
+    assert_eq!((m.cpu_read(0x7000), m.cpu_read(0x7200)), (0x11, 0));
+    assert!(!m.leaves_cpu_bus_open(0x7200));
+    // The upper half for reading and writing.
+    m.cpu_write(0xA001, 0xC0);
+    assert_eq!(m.cpu_read(0x7200), 0x22);
+    m.cpu_write(0x7200, 0x66);
+    assert_eq!((m.cpu_read(0x7000), m.cpu_read(0x7200)), (0, 0x66));
+    // Turning the RAM off clears $A001; turning it on again does not bring
+    // it back.
+    m.cpu_write(0x8000, 0x00);
+    m.cpu_write(0x8000, 0x20);
+    assert!(m.leaves_cpu_bus_open(0x7200));
+    // The save is the chip's 1 KiB.
+    assert_eq!(m.save_ram().len(), 1024);
+    assert_eq!((m.save_ram()[0], m.save_ram()[0x200]), (0x11, 0x66));
+    m.restore_save_ram(&[0x77; 8192]);
+    assert_eq!(m.save_ram(), [0x77; 1024]);
 }
 
 // ─── MMC5 ──────────────────────────────────────────────────────────

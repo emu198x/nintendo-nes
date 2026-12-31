@@ -66,8 +66,15 @@ struct BlarggResult {
 /// Run one blargg test ROM. Returns `Ok(BlarggResult)` if the test
 /// signalled completion within `MAX_TICKS`, or `Err(...)` if it
 /// failed to parse, the mapper is unsupported, or the test hung.
-fn run_blargg(rom_path: &PathBuf) -> Result<BlarggResult, String> {
-    let bytes = std::fs::read(rom_path).map_err(|e| format!("read {rom_path:?}: {e}"))?;
+///
+/// `submapper` is given to the ROM as a NES 2.0 header would, for ROMs whose
+/// own header does not say which chip they are for.
+fn run_blargg(rom_path: &PathBuf, submapper: Option<u8>) -> Result<BlarggResult, String> {
+    let mut bytes = std::fs::read(rom_path).map_err(|e| format!("read {rom_path:?}: {e}"))?;
+    if let Some(submapper) = submapper {
+        bytes[7] = bytes[7] & 0xF0 | 0x08;
+        bytes[8] = submapper << 4;
+    }
     let parsed = parse_ines(&bytes).map_err(|e| format!("parse {rom_path:?}: {e}"))?;
     let mut nes = Nes::new(parsed.mapper);
 
@@ -116,6 +123,11 @@ fn run_blargg(rom_path: &PathBuf) -> Result<BlarggResult, String> {
 
 /// Look up one blargg ROM and run it, asserting pass.
 fn run_or_skip(rel: &str) {
+    expect_code(rel, None, 0);
+}
+
+/// Look up one blargg ROM and run it, asserting the code it ends with.
+fn expect_code(rel: &str, submapper: Option<u8>, code: u8) {
     let Some(root) = blargg_root() else {
         emu198x_test_skip::skip!("blargg root not found; skipping {rel}");
     };
@@ -123,14 +135,16 @@ fn run_or_skip(rel: &str) {
     if !rom.is_file() {
         emu198x_test_skip::skip!("blargg ROM not present at {rom:?}; skipping");
     }
-    let result = run_blargg(&rom).unwrap_or_else(|e| panic!("blargg run failed: {e}"));
+    let result = run_blargg(&rom, submapper).unwrap_or_else(|e| panic!("blargg run failed: {e}"));
     assert_eq!(
-        result.code, 0,
-        "blargg test {rel} failed with code 0x{:02X} after {} ticks; text: {:?}",
+        result.code, code,
+        "blargg test {rel} (submapper {submapper:?}) ended with code 0x{:02X} after {} ticks; \
+         text: {:?}",
         result.code, result.ticks, result.text
     );
     eprintln!(
-        "blargg test {rel} passed in {} ticks; text: {:?}",
+        "blargg test {rel} (submapper {submapper:?}) ended with code 0x{code:02X} in {} ticks; \
+         text: {:?}",
         result.ticks, result.text
     );
 }
@@ -244,14 +258,17 @@ fn oam_stress() {
 //  `_a12LowClock`) rejects the rapid per-sprite toggles while
 //  counting the one clean rise per scanline.
 //
-//  `6-MMC6` is intentionally NOT wired: it tests the MMC3 *revision
-//  A* IRQ behaviour (don't re-fire when the latch reloads 0 after the
-//  counter normally reached 0), which directly contradicts `5-MMC3`
-//  (fire on every clock when the latch is 0). Both ROMs are mapper 4
-//  / submapper 0 with identical headers, so they cannot be told
-//  apart — real hardware splits on the specific chip die. Standard
-//  MMC3B emulation passes `5-MMC3` and cannot also pass `6-MMC6`
-//  without a per-ROM chip database (which Mesen has and we do not).
+//  Two behaviours are tested, and no chip has both. `5-MMC3` wants an
+//  interrupt on every clock while the latch is 0; `6-MMC6` and
+//  `6-MMC3_alt`, as the next release calls it, want none when a counter
+//  that had run out is reloaded with 0. The ROMs' headers do not say
+//  which chip they are for, so the tests do, with the NES 2.0 submapper.
+//  `ppu_onscreen.rs` has the older pair from `mmc3_irq_tests`.
+//
+//  Despite its name `6-MMC6` is not for the MMC6: its source says some
+//  MMC3s behave this way, the next release renamed it, and the NESdev
+//  wiki gives the MMC6 Sharp's interrupts. No ROM here runs on an MMC6,
+//  which has no RAM at $6000 for the result.
 // ────────────────────────────────────────────────────────────────
 
 #[test]
@@ -282,6 +299,36 @@ fn mmc3_4_scanline_timing() {
 #[ignore = "FIXTURE: blargg ROM run — requires test-suites/nes-test-roms"]
 fn mmc3_5_mmc3() {
     run_or_skip("mmc3_test/5-MMC3.nes");
+}
+
+/// NES 2.0 submappers of mapper 4.
+const SHARP_MMC3: Option<u8> = Some(0);
+const NEC_MMC3: Option<u8> = Some(4);
+
+#[test]
+#[ignore = "FIXTURE: blargg ROM run — requires test-suites/nes-test-roms"]
+fn an_nec_mmc3_has_the_alternate_interrupts() {
+    for rel in [
+        "mmc3_test/6-MMC6.nes",
+        "mmc3_test_2/rom_singles/6-MMC3_alt.nes",
+        // What the two makes have in common.
+        "mmc3_test_2/rom_singles/1-clocking.nes",
+        "mmc3_test_2/rom_singles/2-details.nes",
+        "mmc3_test_2/rom_singles/3-A12_clocking.nes",
+        "mmc3_test_2/rom_singles/4-scanline_timing.nes",
+    ] {
+        expect_code(rel, NEC_MMC3, 0);
+    }
+}
+
+/// Each make fails the other's ROM, at the check that separates them.
+#[test]
+#[ignore = "FIXTURE: blargg ROM run — requires test-suites/nes-test-roms"]
+fn each_make_of_mmc3_fails_the_others_rom() {
+    expect_code("mmc3_test/6-MMC6.nes", SHARP_MMC3, 3);
+    expect_code("mmc3_test_2/rom_singles/6-MMC3_alt.nes", SHARP_MMC3, 2);
+    expect_code("mmc3_test/5-MMC3.nes", SHARP_MMC3, 0);
+    expect_code("mmc3_test/5-MMC3.nes", NEC_MMC3, 2);
 }
 
 // ────────────────────────────────────────────────────────────────

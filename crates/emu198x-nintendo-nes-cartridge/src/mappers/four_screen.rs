@@ -103,6 +103,10 @@ impl Mapper for FourScreen {
         self.board.cpu_read_expansion(addr)
     }
 
+    fn leaves_cpu_bus_open(&self, addr: u16) -> bool {
+        self.board.leaves_cpu_bus_open(addr)
+    }
+
     fn cpu_write(&mut self, addr: u16, value: u8) {
         self.board.cpu_write(addr, value);
     }

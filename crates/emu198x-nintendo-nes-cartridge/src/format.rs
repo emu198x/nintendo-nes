@@ -12,9 +12,22 @@ use format198x_nintendo_nes_ines::HeaderMirroring;
 
 use crate::mapper::{Mapper, Mirroring};
 use crate::mappers::{
-    action53::Action53, axrom::AxRom, bxrom::BxRom, camerica::Camerica, cnrom::CnRom,
-    colordreams::ColorDreams, gxrom::GxRom, mmc1::Mmc1, mmc3::Mmc3, mmc5::Mmc5, nina001::Nina001,
-    nrom::Nrom, sunsoft4::Sunsoft4, uxrom::UxRom, vrc2a::Vrc2a, vrc4::Vrc4,
+    action53::Action53,
+    axrom::AxRom,
+    bxrom::BxRom,
+    camerica::Camerica,
+    cnrom::CnRom,
+    colordreams::ColorDreams,
+    gxrom::GxRom,
+    mmc1::Mmc1,
+    mmc3::{Mmc3, Mmc3Chip},
+    mmc5::Mmc5,
+    nina001::Nina001,
+    nrom::Nrom,
+    sunsoft4::Sunsoft4,
+    uxrom::UxRom,
+    vrc2a::Vrc2a,
+    vrc4::Vrc4,
 };
 use crate::mappers::{
     fme7::Fme7, four_screen::FourScreen, mmc2_mmc4::Mmc2Mmc4, namco163::Namco163, vrc6::Vrc6,
@@ -99,7 +112,7 @@ pub fn parse_ines(data: &[u8]) -> Result<ParsedCartridge, String> {
     }
 
     // NES 2.0 byte 8: submapper in the high nibble. Boards that share a
-    // mapper number but not a wiring (the VRC4s) need it.
+    // mapper number but not a wiring (the VRC4s) or a chip (the MMC3s) need it.
     let submapper = if image.header.is_nes_2_0 {
         data[8] >> 4
     } else {
@@ -114,7 +127,15 @@ pub fn parse_ines(data: &[u8]) -> Result<ParsedCartridge, String> {
         1 => Box::new(Mmc1::new(prg_rom, chr_data)),
         2 => Box::new(UxRom::new(prg_rom, chr_data, mirroring)),
         3 => Box::new(CnRom::new(prg_rom, chr_data, mirroring)),
-        4 => Box::new(Mmc3::new(prg_rom, chr_data)),
+        // https://www.nesdev.org/wiki/NES_2.0_submappers
+        4 => {
+            let chip = match submapper {
+                1 => Mmc3Chip::Mmc6,
+                4 => Mmc3Chip::Nec,
+                _ => Mmc3Chip::Sharp,
+            };
+            Box::new(Mmc3::with_chip(prg_rom, chr_data, chip))
+        }
         5 => Box::new(Mmc5::new(prg_rom, chr_data)),
         7 => Box::new(AxRom::new(prg_rom)),
         9 | 10 => Box::new(Mmc2Mmc4::new(

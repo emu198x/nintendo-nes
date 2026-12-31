@@ -1539,3 +1539,29 @@ fn ines1_still_works_after_nes2_support() {
     let parsed = parse_ines(&data).expect("iNES 1.0 parse failed");
     assert_eq!(parsed.mapper.mirroring(), Mirroring::Vertical);
 }
+
+/// One bank of each ROM behind a header with these bytes 7 to 15.
+fn with_tail(tail: [u8; 9]) -> Vec<u8> {
+    let mut data = b"NES\x1a\x01\x01\x00".to_vec();
+    data.extend(tail);
+    data.resize(16 + 16384 + 8192, 0);
+    data
+}
+
+#[test]
+fn a_nes2_header_gives_what_an_ines_one_cannot() {
+    use emu198x_nintendo_nes_cartridge::{ConsoleType, Timing, nes2_header};
+
+    let header = nes2_header(&with_tail([0x08, 0x40, 0, 0x70, 0x07, 1, 0, 0, 1]));
+    let header = header.expect("NES 2.0");
+    assert_eq!(header.submapper, 4);
+    assert_eq!((header.prg_ram, header.prg_nvram), (0, 8192));
+    assert_eq!((header.chr_ram, header.chr_nvram), (8192, 0));
+    assert_eq!(header.timing, Timing::Pal);
+    assert_eq!(header.console, ConsoleType::Nes);
+    assert_eq!(header.expansion_device, 1);
+
+    let ines = with_tail([0, 0x40, 1, 0x70, 0x07, 0, 0, 0, 0]);
+    assert!(nes2_header(&ines).is_none());
+    assert!(nes2_header(b"NES").is_none());
+}

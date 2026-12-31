@@ -1,11 +1,52 @@
 //! MMC3 (Mapper 4, TxROM): 8 KiB PRG banking, 1 KiB CHR banking,
 //! PRG RAM protection, dynamic mirroring, and scanline IRQs.
+//!
+//! The same mapper number covers the MMC6 and more than one make of MMC3,
+//! which [`Mmc3Chip`] tells apart. Two other chips it covers are not here and
+//! run as a Sharp MMC3: Acclaim's MC-ACC (NES 2.0 submapper 3) and the
+//! scrambling T9552 (submapper 5).
+//!
+//! Facts from the NESdev wiki "MMC3", "MMC6" and "NES 2.0 submappers" pages
+//! and the readme and sources of Shay Green's `mmc3_test_2`.
 
 use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
 
 use crate::mapper::{Mapper, Mirroring, PpuCartridge};
 use crate::snapshot::MapperSnapshot;
+
+/// Which of mapper 4's chips a cartridge has.
+///
+/// A chip's marking does not settle its interrupts: chips marked MMC3B are
+/// found with either behaviour, and what separates them is who made them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum Mmc3Chip {
+    /// A Sharp MMC3, NES 2.0 submapper 0. It interrupts whenever a clock
+    /// leaves the counter at 0, so a latch of 0 interrupts on every line.
+    #[default]
+    Sharp,
+    /// An NEC MMC3, submapper 4: the "alternate" or "revision A" interrupts.
+    /// It interrupts only when the counter goes from 1 to 0 or is reloaded
+    /// with 0 through `$C001`, so a latch of 0 interrupts once.
+    Nec,
+    /// The MMC6 of the NES-HKROM board, submapper 1. It has 1 KiB of RAM of
+    /// its own, in two halves that `$A001` guards separately, and Sharp's
+    /// interrupts.
+    Mmc6,
+}
+
+/// The chip, and the register only the MMC6 has.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+pub(crate) struct Variant {
+    chip: Mmc3Chip,
+    /// The MMC6's `$A001`. From bit 7: read and write enables for the upper
+    /// 512 bytes, then for the lower.
+    mmc6_ram_control: u8,
+}
+
+/// The MMC6's RAM.
+const MMC6_RAM_SIZE: usize = 1024;
 
 /// MMC3 (Mapper 4, TxROM): 8 KiB PRG banking, 1 KiB CHR banking,
 /// PRG RAM protection, dynamic mirroring, and scanline IRQs.
@@ -36,6 +77,9 @@ pub struct Mmc3 {
     /// observed low". A rising edge only clocks the counter once A12
     /// has stayed low for at least [`A12_FILTER_CYCLES`].
     a12_low_cycle: u64,
+    /// Absent from older saves, which are all Sharp's.
+    #[serde(with = "crate::snapshot_layout::mmc3_variant")]
+    variant: Variant,
 }
 
 /// Minimum time A12 must remain low before a rising edge is allowed
@@ -48,11 +92,17 @@ pub struct Mmc3 {
 const A12_FILTER_CYCLES: u64 = 40;
 
 impl Mmc3 {
-    /// Construct MMC3 from parsed iNES payloads.
+    /// Construct a Sharp MMC3 from parsed iNES payloads.
     ///
     /// Empty CHR data means CHR RAM, allocated as an 8 KiB window.
     #[must_use]
     pub fn new(prg_rom: Vec<u8>, chr_data: Vec<u8>) -> Self {
+        Self::with_chip(prg_rom, chr_data, Mmc3Chip::Sharp)
+    }
+
+    /// Construct the board with a given chip, as [`Self::new`] otherwise.
+    #[must_use]
+    pub fn with_chip(prg_rom: Vec<u8>, chr_data: Vec<u8>, chip: Mmc3Chip) -> Self {
         let chr_is_ram = chr_data.is_empty();
         let chr = if chr_is_ram {
             vec![0u8; 8192]
@@ -76,7 +126,28 @@ impl Mmc3 {
             irq_pending: false,
             last_a12: false,
             a12_low_cycle: 0,
+            variant: Variant {
+                chip,
+                mmc6_ram_control: 0,
+            },
         }
+    }
+
+    /// The chip on the board.
+    #[must_use]
+    pub fn chip(&self) -> Mmc3Chip {
+        self.variant.chip
+    }
+
+    fn is_mmc6(&self) -> bool {
+        self.variant.chip == Mmc3Chip::Mmc6
+    }
+
+    /// The MMC6's enables for the half of its RAM at `addr`: bit 1 to read,
+    /// bit 0 to write.
+    fn mmc6_ram_enables(&self, addr: u16) -> u8 {
+        let upper = addr & 0x0200 != 0;
+        self.variant.mmc6_ram_control >> (if upper { 6 } else { 4 }) & 3
     }
 
     fn prg_8k_count(&self) -> usize {
@@ -151,6 +222,10 @@ impl Mmc3 {
     }
 
     fn clock_irq_counter(&mut self) {
+        // An NEC chip does not interrupt when a counter that had already run
+        // out is reloaded with 0.
+        let may_interrupt =
+            self.variant.chip != Mmc3Chip::Nec || self.irq_counter != 0 || self.irq_reload_flag;
         if self.irq_counter == 0 || self.irq_reload_flag {
             self.irq_counter = self.irq_latch;
             self.irq_reload_flag = false;
@@ -158,7 +233,7 @@ impl Mmc3 {
             self.irq_counter -= 1;
         }
 
-        if self.irq_counter == 0 && self.irq_enabled {
+        if self.irq_counter == 0 && self.irq_enabled && may_interrupt {
             self.irq_pending = true;
         }
     }
@@ -188,6 +263,15 @@ impl PpuCartridge for Mmc3 {
 impl Mapper for Mmc3 {
     fn cpu_read(&self, addr: u16) -> u8 {
         match addr {
+            // A half that is not enabled reads as 0 if the other half is. If
+            // neither is, `leaves_cpu_bus_open` answers.
+            0x6000..=0x7FFF if self.is_mmc6() => {
+                if addr >= 0x7000 && self.mmc6_ram_enables(addr) & 2 != 0 {
+                    self.prg_ram[usize::from(addr) % MMC6_RAM_SIZE]
+                } else {
+                    0
+                }
+            }
             0x6000..=0x7FFF if self.prg_ram_enable => self.prg_ram[usize::from(addr - 0x6000)],
             0x8000..=0x9FFF => {
                 let offset = usize::from(addr - 0x8000);
@@ -219,10 +303,22 @@ impl Mapper for Mmc3 {
 
     fn cpu_write(&mut self, addr: u16, value: u8) {
         match addr {
+            // The write enable does nothing without the read enable.
+            0x6000..=0x7FFF if self.is_mmc6() => {
+                if addr >= 0x7000 && self.mmc6_ram_enables(addr) == 3 {
+                    self.prg_ram[usize::from(addr) % MMC6_RAM_SIZE] = value;
+                }
+            }
             0x6000..=0x7FFF if self.prg_ram_enable && !self.prg_ram_write_protect => {
                 self.prg_ram[usize::from(addr - 0x6000)] = value;
             }
-            0x8000..=0x9FFF if addr & 1 == 0 => self.bank_select = value,
+            0x8000..=0x9FFF if addr & 1 == 0 => {
+                self.bank_select = value;
+                // The MMC6 holds $A001 at 0 while bit 5 turns its RAM off.
+                if value & 0x20 == 0 {
+                    self.variant.mmc6_ram_control = 0;
+                }
+            }
             0x8000..=0x9FFF => {
                 let register = usize::from(self.bank_select & 0x07);
                 self.registers[register] = value;
@@ -233,6 +329,11 @@ impl Mapper for Mmc3 {
                 } else {
                     Mirroring::Horizontal
                 };
+            }
+            0xA000..=0xBFFF if self.is_mmc6() => {
+                if self.bank_select & 0x20 != 0 {
+                    self.variant.mmc6_ram_control = value;
+                }
             }
             0xA000..=0xBFFF => {
                 self.prg_ram_write_protect = value & 0x40 != 0;
@@ -247,6 +348,13 @@ impl Mapper for Mmc3 {
             0xE000..=0xFFFF => self.irq_enabled = true,
             _ => {}
         }
+    }
+
+    /// The MMC6 has nothing at `$6000-$6FFF`, and lets go of the rest when
+    /// neither half of its RAM is enabled for reading.
+    fn leaves_cpu_bus_open(&self, addr: u16) -> bool {
+        self.is_mmc6()
+            && (addr < 0x7000 || addr < 0x8000 && self.variant.mmc6_ram_control & 0xA0 == 0)
     }
 
     fn irq_pending(&self) -> bool {
@@ -274,11 +382,15 @@ impl Mapper for Mmc3 {
     }
 
     fn save_ram(&self) -> &[u8] {
-        &self.prg_ram
+        if self.is_mmc6() {
+            &self.prg_ram[..MMC6_RAM_SIZE]
+        } else {
+            &self.prg_ram
+        }
     }
 
     fn restore_save_ram(&mut self, bytes: &[u8]) {
-        let n = bytes.len().min(self.prg_ram.len());
+        let n = bytes.len().min(self.save_ram().len());
         self.prg_ram[..n].copy_from_slice(&bytes[..n]);
     }
 

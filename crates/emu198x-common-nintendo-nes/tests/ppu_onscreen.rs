@@ -59,8 +59,19 @@ struct OnscreenResult {
 }
 
 /// Run a ROM until its `result` byte settles, then read it.
-fn grade_onscreen(rom_path: &PathBuf, result_addr: u16) -> Result<OnscreenResult, String> {
-    let bytes = std::fs::read(rom_path).map_err(|e| format!("read {rom_path:?}: {e}"))?;
+///
+/// `submapper` is given to the ROM as a NES 2.0 header would, for ROMs whose
+/// own header does not say which chip they are for.
+fn grade_onscreen(
+    rom_path: &PathBuf,
+    result_addr: u16,
+    submapper: Option<u8>,
+) -> Result<OnscreenResult, String> {
+    let mut bytes = std::fs::read(rom_path).map_err(|e| format!("read {rom_path:?}: {e}"))?;
+    if let Some(submapper) = submapper {
+        bytes[7] = bytes[7] & 0xF0 | 0x08;
+        bytes[8] = submapper << 4;
+    }
     let parsed = parse_ines(&bytes).map_err(|e| format!("parse {rom_path:?}: {e}"))?;
     let mut nes = Nes::new(parsed.mapper);
 
@@ -105,7 +116,7 @@ fn run_onscreen_or_skip(dir: &str, rom: &str, result_addr: u16) {
     if !path.is_file() {
         emu198x_test_skip::skip!("ROM not present at {path:?}; skipping");
     }
-    let result = grade_onscreen(&path, result_addr).unwrap_or_else(|e| panic!("{e}"));
+    let result = grade_onscreen(&path, result_addr, None).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(
         result.code, 1,
         "on-screen test {dir}/{rom} failed with code #{} after {} frames \
@@ -190,6 +201,30 @@ onscreen_test!(
     "11.edge_timing.nes",
     RESULT_F8
 );
+
+/// The older MMC3 pair, for NES 2.0 submappers 0 (Sharp's interrupts) and 4
+/// (NEC's). Each chip passes its own ROM and fails the other's, at the check
+/// the readme gives for what separates them.
+#[test]
+#[ignore = "FIXTURE: requires local nes-test-roms; run with --ignored"]
+fn each_make_of_mmc3_passes_its_own_rom() {
+    let Some(root) = blargg_root() else {
+        emu198x_test_skip::skip!("blargg root not found");
+    };
+    for (rom, submapper, code) in [
+        ("5.MMC3_rev_A.nes", 4, 1),
+        ("5.MMC3_rev_A.nes", 0, 3),
+        ("6.MMC3_rev_B.nes", 0, 1),
+        ("6.MMC3_rev_B.nes", 4, 2),
+    ] {
+        let path = root.join("mmc3_irq_tests").join(rom);
+        if !path.is_file() {
+            emu198x_test_skip::skip!("ROM not present at {path:?}; skipping");
+        }
+        let result = grade_onscreen(&path, RESULT_F8, Some(submapper)).expect("a result");
+        assert_eq!(result.code, code, "{rom} on submapper {submapper}");
+    }
+}
 
 // ── blargg_ppu_tests_2005.09.15b (result @ $F0) — palette_ram /
 //    vbl_clear_time / vram_access pass; sprite_ram (#7, $4014 DMA wrap)
@@ -326,7 +361,7 @@ fn survey_onscreen_suites() {
                 continue;
             }
             total += 1;
-            match grade_onscreen(&path, *result_addr) {
+            match grade_onscreen(&path, *result_addr, None) {
                 Ok(r) => {
                     let verdict = if r.code == 1 {
                         passed += 1;

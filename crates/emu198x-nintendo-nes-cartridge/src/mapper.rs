@@ -117,6 +117,15 @@ pub trait Mapper: Send + PpuCartridge {
         None
     }
 
+    /// Whether nothing on the cartridge drives the data bus for a read of
+    /// `addr` in `$6000-$7FFF`, so the machine reads what was last on it.
+    /// [`Self::cpu_read`] cannot say so itself; its answer is not used then.
+    ///
+    /// Default: something always does.
+    fn leaves_cpu_bus_open(&self, _addr: u16) -> bool {
+        false
+    }
+
     /// CPU-side bus write. Called by the machine layer's
     /// `cpu_write` for addresses in `$4020-$FFFF`. The mapper
     /// decides whether to latch the value (bank switching), write

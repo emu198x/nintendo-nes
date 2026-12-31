@@ -68,7 +68,7 @@ pub use mappers::fme7::Fme7;
 pub use mappers::four_screen::FourScreen;
 pub use mappers::gxrom::GxRom;
 pub use mappers::mmc1::Mmc1;
-pub use mappers::mmc3::Mmc3;
+pub use mappers::mmc3::{Mmc3, Mmc3Chip};
 pub use mappers::mmc5::Mmc5;
 pub use mappers::namco163::Namco163;
 pub use mappers::nina001::Nina001;

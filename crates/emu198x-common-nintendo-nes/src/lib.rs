@@ -890,6 +890,10 @@ impl Nes {
                 .cpu_read_expansion(addr)
                 .unwrap_or(self.open_bus),
 
+            // $6000-$7FFF: PRG-RAM, or open bus on a board that says it
+            // drives nothing there.
+            0x6000..=0x7FFF if self.mapper.leaves_cpu_bus_open(addr) => self.open_bus,
+
             // $6000-$FFFF: PRG-RAM + PRG-ROM.
             0x6000..=0xFFFF => self.mapper.cpu_read_side_effect(addr),
         }
@@ -1328,7 +1332,7 @@ mod run_ahead_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use emu198x_nintendo_nes_cartridge::{Mirroring, Nrom, parse_ines};
+    use emu198x_nintendo_nes_cartridge::{Mirroring, Mmc3, Mmc3Chip, Nrom, parse_ines};
 
     #[test]
     fn a_mid_instruction_open_bus_read_continues_identically() {
@@ -1777,6 +1781,25 @@ mod tests {
             read(&mut restored, 0x4017),
             0x02 | (0x08 << 8) | (0x04 << 16)
         );
+    }
+
+    /// The MMC6 lets go of the bus when neither half of its RAM is enabled.
+    /// With one enabled, the other reads as 0.
+    #[test]
+    fn a_disabled_mmc6_ram_reads_as_open_bus() {
+        let board = Mmc3::with_chip(vec![0; 32 * 1024], vec![0; 8192], Mmc3Chip::Mmc6);
+        let mut nes = Nes::new(Box::new(board));
+        nes.cpu_write(0x8000, 0x20);
+        nes.cpu_write(0xA001, 0x30);
+        nes.cpu_write(0x7000, 0x5A);
+        nes.open_bus = 0x77;
+        assert_eq!(nes.cpu_read(0x6000), 0x77, "nothing is below $7000");
+        assert_eq!(nes.cpu_read(0x7200), 0x00, "the half that is off");
+        assert_eq!(nes.cpu_read(0x7000), 0x5A);
+        nes.cpu_write(0xA001, 0x00);
+        nes.open_bus = 0x77;
+        assert_eq!(nes.cpu_read(0x7000), 0x77);
+        assert_eq!(nes.cpu_read(0x7200), 0x77);
     }
 
     #[test]

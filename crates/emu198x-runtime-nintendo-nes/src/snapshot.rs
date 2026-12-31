@@ -7,14 +7,17 @@
 
 use crate::Nes;
 use emu198x_common_nintendo_nes::NesSnapshot;
-use emu198x_nintendo_nes_cartridge::snapshot_layout::with_layout_before_mmc5_ppu_settings;
+use emu198x_nintendo_nes_cartridge::snapshot_layout::{
+    with_layout_before_mmc3_chips, with_layout_before_mmc5_ppu_settings,
+};
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
 use crate::runtime::NesRuntime;
 
-/// Version 4 keeps the PPU settings MMC5 snoops.
-const SNAPSHOT_VERSION: u16 = 4;
+/// Version 5 keeps which chip an MMC3 is; version 4 kept the PPU settings MMC5
+/// snoops.
+const SNAPSHOT_VERSION: u16 = 5;
 
 /// The oldest version that can be restored. Version 3 retains the CPU
 /// open-bus latch; in older saves it is unrecoverable.
@@ -73,10 +76,11 @@ pub(crate) fn decode(runtime: &mut NesRuntime, bytes: &[u8]) -> Result<(), Machi
         });
     }
     let before_ppu_settings = version < 4;
-    let snapshot: Result<NesRuntimeSnapshotV1, _> = if before_ppu_settings {
-        with_layout_before_mmc5_ppu_settings(|| postcard::from_bytes(bytes))
-    } else {
-        postcard::from_bytes(bytes)
+    let decode = || postcard::from_bytes::<NesRuntimeSnapshotV1>(bytes);
+    let snapshot = match version {
+        3 => with_layout_before_mmc5_ppu_settings(|| with_layout_before_mmc3_chips(decode)),
+        4 => with_layout_before_mmc3_chips(decode),
+        _ => decode(),
     };
     let snapshot = snapshot.map_err(|reason| MachineError::InvalidSnapshot {
         reason: format!("decode failed: {reason}"),
@@ -166,11 +170,14 @@ mod fidelity_tests {
     }
 
     /// A version 3 save has no copy of the PPU settings MMC5 snoops. Restoring
-    /// one must find them in the PPU, and give the machine a version 4 save of
+    /// one must find them in the PPU, and give the machine a current save of
     /// the same moment gives.
     #[test]
     fn a_version_3_mmc5_save_restores_the_same_machine() {
-        use super::{NesRuntime, NesRuntimeSnapshotRefV1, with_layout_before_mmc5_ppu_settings};
+        use super::{
+            NesRuntime, NesRuntimeSnapshotRefV1, SNAPSHOT_VERSION,
+            with_layout_before_mmc5_ppu_settings,
+        };
         use crate::Model;
         use emu198x_nintendo_nes_cartridge::Mmc5;
         use emu198x_shell::MachineCore;
@@ -194,7 +201,7 @@ mod fidelity_tests {
                 })
                 .expect("encode")
             };
-            let new = save(4);
+            let new = save(SNAPSHOT_VERSION);
             let old = with_layout_before_mmc5_ppu_settings(|| save(3));
             assert_eq!(old.len() + 2, new.len(), "version 3 lacks both settings");
 
@@ -203,6 +210,43 @@ mod fidelity_tests {
             assert!(
                 runtime.snapshot().expect("save again") == new,
                 "ctrl {ctrl:02x} mask {mask:02x}"
+            );
+        }
+    }
+
+    /// Saves before version 5 do not say which chip an MMC3 is. All were
+    /// Sharp's.
+    #[test]
+    fn older_mmc3_saves_restore_the_same_machine() {
+        use super::{
+            NesRuntime, NesRuntimeSnapshotRefV1, SNAPSHOT_VERSION, with_layout_before_mmc3_chips,
+        };
+        use crate::Model;
+        use emu198x_nintendo_nes_cartridge::Mmc3;
+        use emu198x_shell::MachineCore;
+
+        let mut live = Nes::new(Box::new(Mmc3::new(vec![0xea; 32 * 1024], vec![0; 8192])));
+        live.mapper.cpu_write(0x6000, 0x5a);
+        live.run_frame();
+        let save = |version| {
+            postcard::to_allocvec(&NesRuntimeSnapshotRefV1 {
+                version,
+                time: 456,
+                cartridge_mapper: Some(4),
+                cartridge_bytes: None,
+                machine: Some(live.snapshot()),
+            })
+            .expect("encode")
+        };
+        let new = save(SNAPSHOT_VERSION);
+        for version in [3, 4] {
+            let old = with_layout_before_mmc3_chips(|| save(version));
+            assert_eq!(old.len() + 2, new.len(), "older versions lack the chip");
+            let mut runtime = NesRuntime::blank(Model::NesNtsc);
+            runtime.restore(&old).expect("restore the older save");
+            assert!(
+                runtime.snapshot().expect("save again") == new,
+                "version {version}"
             );
         }
     }

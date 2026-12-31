@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.4](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.55.3...emu198x-runtime-nintendo-nes-v0.55.4) - 2026-12-31
+
+### Added
+
+- read the console a cartridge wants from its NES 2.0 header
+
+### Fixed
+
+- *(runtime)* say which console a refused save came from
+
 ## [0.55.3](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.55.2...emu198x-runtime-nintendo-nes-v0.55.3) - 2026-12-31
 
 ### Added

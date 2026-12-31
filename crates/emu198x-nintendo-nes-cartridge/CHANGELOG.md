@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.2](https://github.com/emu198x/nintendo-nes/compare/emu198x-nintendo-nes-cartridge-v0.54.1...emu198x-nintendo-nes-cartridge-v0.54.2) - 2026-12-31
+
+### Added
+
+- read the console a cartridge wants from its NES 2.0 header
+
 ## [0.54.1](https://github.com/emu198x/nintendo-nes/compare/emu198x-nintendo-nes-cartridge-v0.54.0...emu198x-nintendo-nes-cartridge-v0.54.1) - 2026-12-31
 
 ### Fixed

@@ -56,6 +56,8 @@ pub struct NesRuntime {
     input_devices: InputDevices,
     paddle_port: Option<ControllerPort>,
     rgba_framebuffer: Vec<u8>,
+    /// The samples last sent to the host, kept for its memory.
+    audio_buffer: Vec<f32>,
 }
 
 impl NesRuntime {
@@ -74,6 +76,7 @@ impl NesRuntime {
             input_devices: InputDevices::Controllers,
             paddle_port: None,
             rgba_framebuffer: vec![0; (FB_WIDTH * FB_HEIGHT * 4) as usize],
+            audio_buffer: Vec::new(),
         }
     }
 
@@ -596,16 +599,15 @@ impl NesRuntime {
                 })?;
             }
 
-            let audio = self
-                .machine
+            self.machine
                 .as_mut()
                 .expect("machine checked above")
-                .take_audio_buffer();
+                .drain_audio_buffer_into(&mut self.audio_buffer);
             host.audio_sink.push_audio(AudioPacket {
                 timestamp: self.time,
                 sample_rate: 48_000,
                 channels: 1,
-                samples: &audio,
+                samples: &self.audio_buffer,
             })?;
 
             if target.get().saturating_sub(self.time.get()) < RUN_UNTIL_TOLERANCE_DOTS {
@@ -747,16 +749,15 @@ impl MachineCore for NesRuntime {
             pixels: &self.rgba_framebuffer,
         })?;
 
-        let audio = self
-            .machine
+        self.machine
             .as_mut()
             .expect("machine checked above")
-            .take_audio_buffer();
+            .drain_audio_buffer_into(&mut self.audio_buffer);
         host.audio_sink.push_audio(AudioPacket {
             timestamp: self.time,
             sample_rate: 48_000,
             channels: 1,
-            samples: &audio,
+            samples: &self.audio_buffer,
         })?;
 
         Ok(RunResult::new(self.time, StopReason::ReachedTarget))
@@ -801,3 +802,48 @@ impl MachineCore for NesRuntime {
 // needs (see `Nes`), so it uses the same path as every other 6502 machine
 // instead of a stub. The lazy form reads `self.machine: Option<Nes>`.
 emu198x_shell::impl_6502_debug_primitives!(NesRuntime);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use emu198x_shell::{MediaImage, NullAudioSink, NullFrameSink, NullTraceSink};
+
+    fn run(runtime: &mut NesRuntime, frames: u32) {
+        for _ in 0..frames {
+            let mut host = HostIo {
+                input_events: &[],
+                frame_sink: &mut NullFrameSink,
+                audio_sink: &mut NullAudioSink,
+                trace_sink: &mut NullTraceSink,
+            };
+            runtime.run_frame(&mut host).expect("a frame");
+            runtime.run_ticks(1_000, &mut host).expect("part of one");
+        }
+    }
+
+    /// Each frame's sound is written over the last, and nothing the APU makes
+    /// is left behind to grow, in memory or in a saved state.
+    #[test]
+    fn sound_needs_no_new_memory_once_running() {
+        let rom = include_bytes!("../../../test-data/synthetic-cartridges/nintendo-nes-logo.nes");
+        for model in Model::ALL {
+            let mut runtime = NesRuntime::blank(model);
+            let mut media = MediaSet::new();
+            media.push(MediaImage::new("cartridge-1", MediaKind::Cartridge, rom));
+            runtime.load_media(&media).expect("our cartridge");
+            run(&mut runtime, 10);
+            let buffer = |runtime: &NesRuntime| {
+                let samples = &runtime.audio_buffer;
+                (samples.as_ptr(), samples.capacity())
+            };
+            let before = buffer(&runtime);
+            let saved = runtime.snapshot().expect("a state").len();
+            for _ in 0..20 {
+                run(&mut runtime, 1);
+                assert_eq!(buffer(&runtime), before, "{model:?}");
+            }
+            let growth = runtime.snapshot().expect("a state").len().abs_diff(saved);
+            assert!(growth < 100, "{model:?}: the state changed by {growth}");
+        }
+    }
+}

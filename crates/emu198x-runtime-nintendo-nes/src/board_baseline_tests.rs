@@ -110,6 +110,23 @@ fn as_version_7(version_3: &[u8]) -> Vec<u8> {
     save
 }
 
+/// A save without the APU's per-channel samples. Nothing in the runtime reads
+/// them. The recorded saves hold every one since power-on, and the runtime now
+/// discards them with each frame's sound.
+fn without_channel_samples(model: Model, save: &[u8]) -> Vec<u8> {
+    let mut runtime = NesRuntime::blank(model);
+    runtime.restore(save).expect("restore");
+    let mut apu = runtime.machine().expect("loaded").apu().clone();
+    let with = postcard::to_allocvec(&apu).expect("APU");
+    apu.take_channel_buffers();
+    let without = postcard::to_allocvec(&apu).expect("APU");
+    let at = save
+        .windows(with.len())
+        .position(|bytes| bytes == with)
+        .expect("the save holds the APU");
+    [&save[..at], &without, &save[at + with.len()..]].concat()
+}
+
 #[test]
 fn regional_boards_preserve_complete_saves_and_continued_output() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-data/nes/board-split-v3");
@@ -155,16 +172,24 @@ fn regional_boards_preserve_complete_saves_and_continued_output() {
             let original =
                 std::fs::read(root.join(format!("{name}.state"))).expect("original save");
             assert!(
-                saved == as_version_7(&original),
+                without_channel_samples(model, &saved)
+                    == without_channel_samples(model, &as_version_7(&original)),
                 "{name}: complete original save"
             );
             let reference = std::fs::read(root.join(format!("{name}.output")))
                 .expect("original continued output");
             let (fields, last_save): (Fields, Vec<u8>) =
                 postcard::from_bytes(&reference).expect("v3 packets");
-            let reference =
-                postcard::to_allocvec(&(fields, as_version_7(&last_save))).expect("v7 packets");
-            assert!(expected == reference, "{name}: direct output");
+            let reference = (
+                fields,
+                without_channel_samples(model, &as_version_7(&last_save)),
+            );
+            let comparable = |output: &[u8]| {
+                let (fields, save): (Fields, Vec<u8>) =
+                    postcard::from_bytes(output).expect("packets");
+                (fields, without_channel_samples(model, &save))
+            };
+            assert!(comparable(&expected) == reference, "{name}: direct output");
             let mut restored = NesRuntime::blank(model);
             restored.restore(&original).expect("restore");
             assert!(
@@ -174,7 +199,7 @@ fn regional_boards_preserve_complete_saves_and_continued_output() {
             assert_eq!(restored.input_devices(), devices);
             assert!(restored.has_battery_backed_ram());
             assert!(
-                output(&mut restored) == reference,
+                comparable(&output(&mut restored)) == reference,
                 "{name}: first-frame pixels, samples, clocks and final save"
             );
         }

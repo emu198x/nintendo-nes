@@ -219,6 +219,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-machine-nintendo-nes-dendy"
+version = "0.1.0"
+dependencies = [
+ "emu198x-common-nintendo-nes",
+]
+
+[[package]]
 name = "emu198x-machine-nintendo-nes-ntsc"
 version = "0.55.0"
 dependencies = [
@@ -278,6 +285,7 @@ name = "emu198x-runtime-nintendo-nes"
 version = "0.56.0"
 dependencies = [
  "emu198x-common-nintendo-nes",
+ "emu198x-machine-nintendo-nes-dendy",
  "emu198x-machine-nintendo-nes-ntsc",
  "emu198x-machine-nintendo-nes-pal",
  "emu198x-nintendo-nes-cartridge",

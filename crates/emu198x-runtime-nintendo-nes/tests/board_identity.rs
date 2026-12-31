@@ -41,6 +41,9 @@ fn wrong_region_rejection_keeps_every_live_snapshot_byte() {
     for (source, target) in [
         (Model::NesNtsc, Model::NesPal),
         (Model::NesPal, Model::NesNtsc),
+        (Model::NesPal, Model::NesDendy),
+        (Model::NesDendy, Model::NesPal),
+        (Model::NesNtsc, Model::NesDendy),
     ] {
         let source = loaded(source).snapshot().expect("foreign");
         let mut target = loaded(target);
@@ -65,10 +68,10 @@ fn mismatched_chip_geometry_and_clock_phase_are_rejected_atomically() {
                 "ppu-divider" => machine["ppu"]["master_divider"] = serde_json::json!(99),
                 "ppu-lines" => machine["ppu"]["pre_render_line"] = serde_json::json!(777),
                 "apu-region" => {
-                    machine["apu"]["region"] = serde_json::json!(if model == Model::NesNtsc {
-                        "Pal"
-                    } else {
+                    machine["apu"]["region"] = serde_json::json!(if model == Model::NesPal {
                         "Ntsc"
+                    } else {
+                        "Pal"
                     })
                 }
                 "cpu-phase" => machine["cpu_phase"] = serde_json::json!(999),

@@ -45,15 +45,17 @@ struct SerdeSkipAudit {
 const EXPECTED_SERDE_SKIPS: &[SerdeSkipAudit] = &[
     SerdeSkipAudit {
         path: "crates/emu198x-ricoh-ppu-2c02/src/lib.rs",
-        expected: 2,
-        justification: "The per-bit bus-refresh deadlines and derived signal-code mirror are retained separately in NesSnapshot v3 and restored with Ppu::restore_open_bus_refresh_ticks and Ppu::restore_signal_codes before emitting a resumed field.",
+        expected: 3,
+        justification: "The per-bit bus-refresh deadlines and derived signal-code mirror are retained separately in NesSnapshot v3 and restored with Ppu::restore_open_bus_refresh_ticks and Ppu::restore_signal_codes before emitting a resumed field. The line that starts vertical blank belongs to the console: `Region::configure` sets it after a restore.",
     },
     SerdeSkipAudit {
         path: "crates/emu198x-ricoh-apu-2a03/src/lib.rs",
-        expected: 6,
+        expected: 7,
         justification: "The output sample rate belongs to the host, and the \
                         current mix is worked out again from the channel \
-                        levels on the next tick. The other four are \
+                        levels on the next tick. The CPU clock belongs to \
+                        the console: `Region::configure` sets it after a \
+                        restore. The other four are \
                         `&'static` region-dependent timing tables \
                         (noise period, DMC rate, 4-step and 5-step frame \
                         counter sequences). Rehydrated by `Apu::after_restore` \

@@ -14,8 +14,8 @@ emu198x-shell = { workspace = true }
 emu198x-ricoh-ppu-2c02 = "0.1.2"
 emu198x-nintendo-nes-cartridge = { path = "../emu198x-nintendo-nes-cartridge", version = "0.54.2" }
 emu198x-common-nintendo-nes = { path = "../emu198x-common-nintendo-nes", version = "0.55.0" }
-emu198x-machine-nintendo-nes-ntsc = { path = "../emu198x-machine-nintendo-nes-ntsc", version = "0.54.3" }
-emu198x-machine-nintendo-nes-pal = { path = "../emu198x-machine-nintendo-nes-pal", version = "0.54.3" }
+emu198x-machine-nintendo-nes-ntsc = { path = "../emu198x-machine-nintendo-nes-ntsc", version = "0.55.0" }
+emu198x-machine-nintendo-nes-pal = { path = "../emu198x-machine-nintendo-nes-pal", version = "0.55.0" }
 postcard = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

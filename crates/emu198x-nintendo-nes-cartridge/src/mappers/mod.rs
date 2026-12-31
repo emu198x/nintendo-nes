@@ -15,6 +15,7 @@ pub mod fds_audio;
 pub mod fme7;
 pub mod four_screen;
 pub mod gxrom;
+pub(crate) mod low_pass;
 pub mod mmc1;
 pub mod mmc2_mmc4;
 pub mod mmc3;

@@ -22,21 +22,25 @@
 //! counted down from channel 7. One channel is updated every 15 CPU
 //! cycles, round-robin.
 //!
-//! The chip outputs one channel at a time, so with many channels enabled
-//! the result is a fast multiplex that the console's filtering smooths.
-//! This model outputs the average of the enabled channels instead, the
-//! approximation Mesen2 also makes; the high-pitched multiplex whine some
-//! hardware lets through is not reproduced. The gain into the 2A03 mix is
-//! nominal.
+//! The chip has no mixer. It outputs the channel it has just updated and
+//! holds that until the next, so each channel is heard for its share of the
+//! time and the rest is the sound of the switching. Up to five channels
+//! switch too fast to hear. Eight repeat every 120 cycles, a 14.9 kHz whine
+//! that a console's audio output carries and its RF output loses most of.
+//! The board passes its output through a [low-pass filter](super::low_pass)
+//! for the host, which could not carry the faster switching. The gain into
+//! the 2A03 mix is nominal.
 //!
 //! Facts from the NESdev wiki "Namco 163" and "Namco 163 audio" pages and
 //! Mesen2's `Namco163.h` and `Namco163Audio.h` (GPL-3, read for behaviour
-//! only). The related Namco 175 and 340 boards (mapper 210) are not here.
+//! only), which averages the channels instead. The related Namco 175 and 340
+//! boards (mapper 210) are not here.
 
 use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
 
 use crate::mapper::{Mapper, Mirroring, PpuCartridge};
+use crate::mappers::low_pass::LowPass;
 use crate::snapshot::MapperSnapshot;
 
 /// CPU cycles between channel updates.
@@ -70,8 +74,12 @@ pub struct Namco163 {
     auto_increment: bool,
     sound_disabled: bool,
     update_counter: u8,
+    /// The channel updated last, which is the one at the output.
     channel: u8,
     channel_output: [i16; 8],
+    /// Absent from older saves.
+    #[serde(with = "crate::snapshot_layout::namco_163_filter")]
+    filter: LowPass,
 }
 
 impl Namco163 {
@@ -98,8 +106,9 @@ impl Namco163 {
             auto_increment: false,
             sound_disabled: false,
             update_counter: 0,
-            channel: 7,
+            channel: 0,
             channel_output: [0; 8],
+            filter: LowPass::default(),
         }
     }
 
@@ -180,13 +189,29 @@ impl Namco163 {
         self.sound_ram[base + 1] = phase as u8;
     }
 
-    /// The averaged output of the enabled channels.
+    /// Count a CPU cycle, and update the next channel when its turn comes.
+    fn clock_sound(&mut self) {
+        if self.sound_disabled {
+            return;
+        }
+        self.update_counter += 1;
+        if self.update_counter == UPDATE_CYCLES {
+            self.update_counter = 0;
+            let first = 8 - self.enabled_channels();
+            self.channel = if self.channel <= first {
+                7
+            } else {
+                self.channel - 1
+            };
+            self.update_channel(self.channel);
+        }
+    }
+
+    /// The level at the chip's output: that of the channel updated last, held
+    /// until the next one is.
     #[must_use]
     pub fn audio_level(&self) -> i16 {
-        let count = self.enabled_channels();
-        let first = 8 - count;
-        let sum: i16 = self.channel_output[usize::from(first)..].iter().sum();
-        sum / i16::from(count)
+        self.channel_output[usize::from(self.channel)]
     }
 }
 
@@ -316,24 +341,12 @@ impl Mapper for Namco163 {
                 self.irq_pending = true;
             }
         }
-        if self.sound_disabled {
-            return;
-        }
-        self.update_counter += 1;
-        if self.update_counter == UPDATE_CYCLES {
-            self.update_counter = 0;
-            self.update_channel(self.channel);
-            let first = 8 - self.enabled_channels();
-            self.channel = if self.channel <= first {
-                7
-            } else {
-                self.channel - 1
-            };
-        }
+        self.clock_sound();
+        self.filter.tick(f64::from(self.audio_level()));
     }
 
     fn expansion_audio_sample(&self) -> f32 {
-        f32::from(self.audio_level()) / CHANNEL_FULL_SCALE * FULL_SCALE
+        self.filter.output() as f32 / CHANNEL_FULL_SCALE * FULL_SCALE
     }
 
     fn nametable_peek(&self, addr: u16) -> Option<u8> {
@@ -465,16 +478,34 @@ mod tests {
     }
 
     #[test]
-    fn many_channels_average() {
+    fn channels_take_turns_at_the_output() {
         let mut n = board();
         poke_sound(&mut n, 0x00, &[0xFF]);
-        // Two channels (7 and 6), both on a constant 15 sample, volume 15
-        // and 0; $7F also holds channel 7's volume, so set the count there.
-        poke_sound(&mut n, 0x70, &[0, 0, 0, 0, 0xFC, 0, 0, 0x00]);
-        poke_sound(&mut n, 0x78, &[0, 0, 0, 0, 0xFC, 0, 0, 0x1F]);
-        for _ in 0..UPDATE_CYCLES * 4 {
+        // Three channels on a constant 15, at volumes 15, 5 and 1. $7F also
+        // holds channel 7's volume, so set the count there.
+        poke_sound(&mut n, 0x68, &[0, 0, 0, 0, 0xFC, 0, 0, 0x01]);
+        poke_sound(&mut n, 0x70, &[0, 0, 0, 0, 0xFC, 0, 0, 0x05]);
+        poke_sound(&mut n, 0x78, &[0, 0, 0, 0, 0xFC, 0, 0, 0x2F]);
+        let mut levels = Vec::new();
+        for _ in 0..UPDATE_CYCLES * 9 {
             n.cpu_tick();
+            levels.push(n.audio_level());
         }
-        assert_eq!(n.audio_level(), 105 / 2);
+        let turn = usize::from(UPDATE_CYCLES);
+        assert_eq!(levels[..turn - 1], [0; 14], "nothing before the first");
+        for (i, held) in levels[turn - 1..].chunks(turn).enumerate() {
+            let expected = [7 * 15, 7 * 5, 7][i % 3];
+            assert!(held.iter().all(|&level| level == expected), "{i}: {held:?}");
+        }
+        // Down to two: the third loses its turns.
+        poke_sound(&mut n, 0x7F, &[0x1F]);
+        let mut turns = [0; 4];
+        for level in &mut turns {
+            for _ in 0..UPDATE_CYCLES {
+                n.cpu_tick();
+            }
+            *level = n.audio_level();
+        }
+        assert_eq!(turns, [105, 35, 105, 35]);
     }
 }

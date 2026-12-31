@@ -9,15 +9,16 @@ use crate::Nes;
 use emu198x_common_nintendo_nes::NesSnapshot;
 use emu198x_nintendo_nes_cartridge::snapshot_layout::{
     with_layout_before_mmc3_chips, with_layout_before_mmc5_ppu_settings,
+    with_layout_before_namco_163_filter,
 };
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
 use crate::runtime::NesRuntime;
 
-/// Version 5 keeps which chip an MMC3 is; version 4 kept the PPU settings MMC5
-/// snoops.
-const SNAPSHOT_VERSION: u16 = 5;
+/// Version 6 keeps the filter on the Namco 163's sound. Version 5 added which
+/// chip an MMC3 is, and version 4 the PPU settings MMC5 snoops.
+const SNAPSHOT_VERSION: u16 = 6;
 
 /// The oldest version that can be restored. Version 3 retains the CPU
 /// open-bus latch; in older saves it is unrecoverable.
@@ -77,9 +78,12 @@ pub(crate) fn decode(runtime: &mut NesRuntime, bytes: &[u8]) -> Result<(), Machi
     }
     let before_ppu_settings = version < 4;
     let decode = || postcard::from_bytes::<NesRuntimeSnapshotV1>(bytes);
+    let before_6 = || with_layout_before_namco_163_filter(decode);
+    let before_5 = || with_layout_before_mmc3_chips(before_6);
     let snapshot = match version {
-        3 => with_layout_before_mmc5_ppu_settings(|| with_layout_before_mmc3_chips(decode)),
-        4 => with_layout_before_mmc3_chips(decode),
+        3 => with_layout_before_mmc5_ppu_settings(before_5),
+        4 => before_5(),
+        5 => before_6(),
         _ => decode(),
     };
     let snapshot = snapshot.map_err(|reason| MachineError::InvalidSnapshot {
@@ -242,6 +246,44 @@ mod fidelity_tests {
         for version in [3, 4] {
             let old = with_layout_before_mmc3_chips(|| save(version));
             assert_eq!(old.len() + 2, new.len(), "older versions lack the chip");
+            let mut runtime = NesRuntime::blank(Model::NesNtsc);
+            runtime.restore(&old).expect("restore the older save");
+            assert!(
+                runtime.snapshot().expect("save again") == new,
+                "version {version}"
+            );
+        }
+    }
+
+    /// Saves before version 6 have no filter on the Namco 163's sound. One has
+    /// not heard anything yet when the chip has not either.
+    #[test]
+    fn older_namco_163_saves_restore_the_same_machine() {
+        use super::{
+            NesRuntime, NesRuntimeSnapshotRefV1, SNAPSHOT_VERSION,
+            with_layout_before_namco_163_filter,
+        };
+        use crate::Model;
+        use emu198x_nintendo_nes_cartridge::Namco163;
+        use emu198x_shell::MachineCore;
+
+        let board = Namco163::new(vec![0xea; 32 * 1024], vec![0; 8192]);
+        let mut live = Nes::new(Box::new(board));
+        live.run_frame();
+        let save = |version| {
+            postcard::to_allocvec(&NesRuntimeSnapshotRefV1 {
+                version,
+                time: 456,
+                cartridge_mapper: Some(19),
+                cartridge_bytes: None,
+                machine: Some(live.snapshot()),
+            })
+            .expect("encode")
+        };
+        let new = save(SNAPSHOT_VERSION);
+        for version in [3, 4, 5] {
+            let old = with_layout_before_namco_163_filter(|| save(version));
+            assert_eq!(old.len() + 72, new.len(), "older versions lack the filter");
             let mut runtime = NesRuntime::blank(Model::NesNtsc);
             runtime.restore(&old).expect("restore the older save");
             assert!(

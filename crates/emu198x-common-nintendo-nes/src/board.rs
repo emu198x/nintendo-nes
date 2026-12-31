@@ -100,6 +100,10 @@ impl<B: NesBoard> NesCore<B> {
         self.state.take_audio_buffer()
     }
     /// Delegate to this board’s shared wiring.
+    pub fn drain_audio_buffer_into(&mut self, out: &mut Vec<f32>) {
+        self.state.drain_audio_buffer_into(out)
+    }
+    /// Delegate to this board’s shared wiring.
     pub fn audio_controls(&self) -> AudioControls {
         self.state.audio_controls()
     }

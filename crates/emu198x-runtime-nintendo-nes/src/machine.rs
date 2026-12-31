@@ -102,6 +102,10 @@ impl Nes {
         dispatch!(self, m => m.take_audio_buffer())
     }
     /// Delegate to the selected physical owner.
+    pub fn drain_audio_buffer_into(&mut self, out: &mut Vec<f32>) {
+        dispatch!(self, m => m.drain_audio_buffer_into(out))
+    }
+    /// Delegate to the selected physical owner.
     pub fn audio_controls(&self) -> AudioControls {
         dispatch!(self, m => m.audio_controls())
     }

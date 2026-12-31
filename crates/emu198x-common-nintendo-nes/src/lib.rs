@@ -1054,6 +1054,15 @@ impl Nes {
         self.apu.take_buffer()
     }
 
+    /// Move the pending mixed audio into `out`, replacing what it held.
+    /// Unlike [`Self::take_audio_buffer`], neither side gives up its memory,
+    /// so a host that calls this every frame with the same `out` allocates
+    /// nothing once both have grown to a frame's length. The APU's
+    /// per-channel samples for the same span are discarded.
+    pub fn drain_audio_buffer_into(&mut self, out: &mut Vec<f32>) {
+        self.apu.drain_buffer_into(out);
+    }
+
     /// Current host-side APU audio controls.
     #[must_use]
     pub const fn audio_controls(&self) -> AudioControls {

@@ -220,14 +220,14 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-ntsc"
-version = "0.54.3"
+version = "0.55.0"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-pal"
-version = "0.54.3"
+version = "0.55.0"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]

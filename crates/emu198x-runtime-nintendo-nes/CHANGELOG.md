@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.3](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.55.2...emu198x-runtime-nintendo-nes-v0.55.3) - 2026-12-31
+
+### Added
+
+- play Arkanoid with its own controller
+
+### Fixed
+
+- play Namco 163 channels one at a time, as the chip does
+- give NEC MMC3 and MMC6 cartridges the behaviour of their own chips
+
 ## [0.55.2](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.55.1...emu198x-runtime-nintendo-nes-v0.55.2) - 2026-12-30
 
 ### Added

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.1](https://github.com/emu198x/nintendo-nes/compare/emu198x-nintendo-nes-cartridge-v0.54.0...emu198x-nintendo-nes-cartridge-v0.54.1) - 2026-12-31
+
+### Fixed
+
+- play Namco 163 channels one at a time, as the chip does
+- give NEC MMC3 and MMC6 cartridges the behaviour of their own chips
+
 ## [0.54.0](https://github.com/emu198x/nintendo-nes/compare/emu198x-nintendo-nes-cartridge-v0.53.8...emu198x-nintendo-nes-cartridge-v0.54.0) - 2026-12-29
 
 ### Fixed

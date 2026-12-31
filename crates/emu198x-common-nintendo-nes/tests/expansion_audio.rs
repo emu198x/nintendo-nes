@@ -106,3 +106,51 @@ fn vrc7_note_reaches_the_mix() {
         Box::new(Vrc7::new(prg_with_writes(&writes), vec![0; 8192])),
     );
 }
+
+/// Program the Namco 163 with `channels` enabled, one holding a steady level
+/// and the rest silent, and find how strong a tone is in the console's sound.
+/// All there is to hear is the chip switching between them.
+fn namco_163_switching(channels: u8, hz: f64) -> f64 {
+    let mut writes = vec![(0xF800, 0x80), (0x4800, 0xFF)];
+    for channel in 8 - channels..8 {
+        writes.push((0xF800, 0x80 | (0x40 + channel * 8)));
+        // A wave of four samples at $00, all 15, that never moves on.
+        writes.extend([0, 0, 0, 0, 0xFC, 0, 0].map(|b| (0x4800, b)));
+        let volume = if channel == 7 {
+            (channels - 1) << 4 | 15
+        } else {
+            0
+        };
+        writes.push((0x4800, volume));
+    }
+    let board = Namco163::new(prg_with_writes(&writes), vec![0; 8192]);
+    let mut nes = Nes::new(Box::new(board));
+    for _ in 0..20 {
+        nes.run_frame();
+    }
+    nes.take_audio_buffer();
+    for _ in 0..30 {
+        nes.run_frame();
+    }
+    let audio = nes.take_audio_buffer();
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, &sample) in audio.iter().enumerate() {
+        let window = 1.0 - (std::f64::consts::TAU * i as f64 / audio.len() as f64).cos();
+        let angle = std::f64::consts::TAU * hz * i as f64 / 48_000.0;
+        re += f64::from(sample) * window * angle.cos();
+        im += f64::from(sample) * window * angle.sin();
+    }
+    2.0 * re.hypot(im) / audio.len() as f64
+}
+
+/// Eight channels repeat every 120 cycles, which is a 14.9 kHz whine. Four
+/// repeat at 29.8 kHz, which no one hears: it must not come out as the 18.2 kHz
+/// it folds down to at 48 kHz.
+#[test]
+fn only_audible_namco_163_switching_is_heard() {
+    let cpu = 1_789_773.0;
+    let whine = namco_163_switching(8, cpu / 120.0);
+    assert!(whine > 0.02, "eight channels whine: {whine}");
+    let folded = namco_163_switching(4, 48_000.0 - cpu / 60.0);
+    assert!(folded < 0.002, "four channels do not: {folded}");
+}

@@ -1,6 +1,6 @@
 //! Positional postcard compatibility with older saves: those made before MMC5
-//! kept the PPU settings it snoops, and those made before the MMC3 kept which
-//! chip it is.
+//! kept the PPU settings it snoops, those made before the MMC3 kept which chip
+//! it is, and those made before the Namco 163 filtered its sound.
 //!
 //! Postcard has no field names, so a field missing from an older save has to
 //! be skipped rather than defaulted.
@@ -16,6 +16,7 @@ type Absent = LocalKey<Cell<bool>>;
 thread_local! {
     static WITHOUT_PPU_SETTINGS: Cell<bool> = const { Cell::new(false) };
     static WITHOUT_MMC3_CHIP: Cell<bool> = const { Cell::new(false) };
+    static WITHOUT_NAMCO_163_FILTER: Cell<bool> = const { Cell::new(false) };
 }
 
 struct Scope(&'static Absent, bool);
@@ -47,6 +48,13 @@ pub fn with_layout_before_mmc5_ppu_settings<R>(f: impl FnOnce() -> R) -> R {
 /// MMC3 was then.
 pub fn with_layout_before_mmc3_chips<R>(f: impl FnOnce() -> R) -> R {
     let _scope = Scope::without(&WITHOUT_MMC3_CHIP);
+    f()
+}
+
+/// Run `f` with the Namco 163 layout from before it filtered its sound. A
+/// mapper read this way has a filter that has heard nothing.
+pub fn with_layout_before_namco_163_filter<R>(f: impl FnOnce() -> R) -> R {
+    let _scope = Scope::without(&WITHOUT_NAMCO_163_FILTER);
     f()
 }
 
@@ -110,5 +118,24 @@ pub(crate) mod mmc3_variant {
         deserializer: D,
     ) -> Result<Variant, D::Error> {
         super::deserialize_unless(&WITHOUT_MMC3_CHIP, deserializer)
+    }
+}
+
+/// The filter on the Namco 163's output: absent from its old layout.
+pub(crate) mod namco_163_filter {
+    use super::{Deserializer, Serializer, WITHOUT_NAMCO_163_FILTER};
+    use crate::mappers::low_pass::LowPass;
+
+    pub(crate) fn serialize<S: Serializer>(
+        filter: &LowPass,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        super::serialize_unless(&WITHOUT_NAMCO_163_FILTER, filter, serializer)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<LowPass, D::Error> {
+        super::deserialize_unless(&WITHOUT_NAMCO_163_FILTER, deserializer)
     }
 }

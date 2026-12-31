@@ -8,6 +8,8 @@ The family runtime keeps its existing public model catalogue, profiles, aliases,
 
 The owners expose the live CPU, cartridge and explicit PPU register/OAM operations needed by existing debug and query paths, but no replaceable whole engine or mutable PPU/APU configuration. Snapshot construction checks the board region, PPU divider/raster, APU region, CPU phase and output geometry before constructing or changing hardware. The v3 wire payload remains the corrected pre-split format in `nes-v3-complete-resume-state.md`.
 
-The two machine IDs are `nintendo-nes-ntsc` and `nintendo-nes-pal`; these also remain the unchanged profile IDs. A blank save has no board payload and retains the currently selected profile. A loaded foreign-board save is rejected atomically. The legacy NTSC profile's FDS compatibility is retained; it does not establish a separate Famicom motherboard owner or independent Famicom hardware qualification.
+The Dendy, a Famicom clone for PAL televisions, has its own owner in the same way: `machine-nintendo-nes-dendy`. A cartridge asks for it with NES 2.0 timing 3.
+
+The machine IDs are `nintendo-nes-ntsc`, `nintendo-nes-pal` and `nintendo-nes-dendy`; these are also the profile IDs. A blank save has no board payload and retains the currently selected profile. A loaded foreign-board save is rejected atomically. The legacy NTSC profile's FDS compatibility is retained; it does not establish a separate Famicom motherboard owner or independent Famicom hardware qualification.
 
 A restored FDS mapper already contains its BIOS. The runtime re-derives the reset cache from the adapter's CPU-visible `$e000..$ffff` bytes. Otherwise restoring into a blank runtime succeeds but a subsequent reset loses the machine because no host BIOS was supplied. A synthetic BIOS/disk regression reproduces that failure and checks the corrected reset/boot path. This does not add firmware to the save or change its layout.

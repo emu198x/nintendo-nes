@@ -1,12 +1,13 @@
 # nintendo-nes
 
-The Nintendo NES family: the iNES cartridge and mapper layer, shared 2A03 and 2C02 wiring, the NTSC and PAL consoles, and the headless runtime.
+The Nintendo NES family: the iNES cartridge and mapper layer, shared 2A03 and 2C02 wiring, the NTSC, PAL and Dendy consoles, and the headless runtime.
 
 | Crate | Registry |
 |---|---|
 | [`emu198x-nintendo-nes-cartridge`](crates/emu198x-nintendo-nes-cartridge) | [crates.io](https://crates.io/crates/emu198x-nintendo-nes-cartridge) |
 | [`emu198x-common-nintendo-nes`](crates/emu198x-common-nintendo-nes) | [crates.io](https://crates.io/crates/emu198x-common-nintendo-nes) |
 | [`emu198x-machine-nintendo-nes-ntsc`](crates/emu198x-machine-nintendo-nes-ntsc) | [crates.io](https://crates.io/crates/emu198x-machine-nintendo-nes-ntsc) |
+| [`emu198x-machine-nintendo-nes-dendy`](crates/emu198x-machine-nintendo-nes-dendy) | [crates.io](https://crates.io/crates/emu198x-machine-nintendo-nes-dendy) |
 | [`emu198x-machine-nintendo-nes-pal`](crates/emu198x-machine-nintendo-nes-pal) | [crates.io](https://crates.io/crates/emu198x-machine-nintendo-nes-pal) |
 | [`emu198x-runtime-nintendo-nes`](crates/emu198x-runtime-nintendo-nes) | [crates.io](https://crates.io/crates/emu198x-runtime-nintendo-nes) |
 

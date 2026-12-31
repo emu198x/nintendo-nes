@@ -32,7 +32,7 @@ const DISK_SYSTEM: &[KnownFirmware] = &[
 pub(crate) const fn known_firmware(model: Model) -> &'static [KnownFirmware] {
     match model {
         Model::NesNtsc => DISK_SYSTEM,
-        Model::NesPal => &[],
+        Model::NesPal | Model::NesDendy => &[],
     }
 }
 

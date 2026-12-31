@@ -1,4 +1,4 @@
-//! Closed dispatch over the two fixed NES regional owners.
+//! Closed dispatch over the three fixed NES regional owners.
 use emu198x_common_nintendo_nes::*;
 use emu198x_common_nintendo_nes::{Apu, M6502, Ppu};
 use emu198x_nintendo_nes_cartridge::Mapper;
@@ -6,12 +6,14 @@ use emu198x_nintendo_nes_cartridge::Mapper;
 pub enum Nes {
     Ntsc(Box<emu198x_machine_nintendo_nes_ntsc::Nes>),
     Pal(Box<emu198x_machine_nintendo_nes_pal::Nes>),
+    Dendy(Box<emu198x_machine_nintendo_nes_dendy::Nes>),
 }
 macro_rules! dispatch {
     ($s:expr, $m:ident => $body:expr) => {
         match $s {
             Nes::Ntsc($m) => $body,
             Nes::Pal($m) => $body,
+            Nes::Dendy($m) => $body,
         }
     };
 }
@@ -26,6 +28,9 @@ impl Nes {
                 mapper,
             ))),
             Region::Pal => Self::Pal(Box::new(emu198x_machine_nintendo_nes_pal::Nes::new(mapper))),
+            Region::Dendy => Self::Dendy(Box::new(emu198x_machine_nintendo_nes_dendy::Nes::new(
+                mapper,
+            ))),
             // `Model::machine_region` never gives another one.
             _ => unreachable!("no model has a {region:?} board"),
         }
@@ -39,6 +44,8 @@ impl Nes {
                 .map(|m| Self::Ntsc(Box::new(m))),
             Region::Pal => emu198x_machine_nintendo_nes_pal::Nes::from_snapshot(snapshot)
                 .map(|m| Self::Pal(Box::new(m))),
+            Region::Dendy => emu198x_machine_nintendo_nes_dendy::Nes::from_snapshot(snapshot)
+                .map(|m| Self::Dendy(Box::new(m))),
             _ => Err("no model has this board"),
         }
     }

@@ -14,18 +14,24 @@ pub const FDS_DISK_SLOT: &str = "disk-1";
 
 /// Supported NES models in the fresh-workspace bootstrap.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Model {
     /// Nintendo Entertainment System / Famicom NTSC baseline.
     #[default]
     NesNtsc,
     /// PAL NES, using the existing 2A07/2C07 machine timing.
     NesPal,
+    /// The Dendy and similar Famicom clones for PAL televisions.
+    NesDendy,
 }
 
 impl Model {
-    pub const ALL: [Self; 2] = [Self::NesNtsc, Self::NesPal];
-    pub const VARIANT_IDS: [&'static str; 2] =
-        [Self::NesNtsc.variant_id(), Self::NesPal.variant_id()];
+    pub const ALL: [Self; 3] = [Self::NesNtsc, Self::NesPal, Self::NesDendy];
+    pub const VARIANT_IDS: [&'static str; 3] = [
+        Self::NesNtsc.variant_id(),
+        Self::NesPal.variant_id(),
+        Self::NesDendy.variant_id(),
+    ];
 
     #[must_use]
     pub const fn variant_id(self) -> &'static str {
@@ -37,24 +43,24 @@ impl Model {
         match id {
             "nintendo-nes-ntsc" | "ntsc" => Some(Self::NesNtsc),
             "nintendo-nes-pal" | "pal" => Some(Self::NesPal),
+            "nintendo-nes-dendy" | "dendy" => Some(Self::NesDendy),
             _ => None,
         }
     }
 
-    /// The model a cartridge image's header asks for, if it asks for one that
-    /// exists here.
+    /// The model a cartridge image's header asks for, if it asks for one.
     ///
     /// Only a NES 2.0 header does. An iNES header has a PAL bit, but the NESdev
     /// wiki's "INES" page says that few images set it, so it settles nothing.
-    /// `None` as well for a game that runs on both, and for one that wants a
-    /// Dendy. A host uses its own default then, and should always prefer what
-    /// its user chose.
+    /// `None` as well for a game that runs on more than one console. A host
+    /// uses its own default then, and should always prefer what its user chose.
     #[must_use]
     pub fn for_cartridge(image: &[u8]) -> Option<Self> {
         match nes2_header(image)?.timing {
             Timing::Ntsc => Some(Self::NesNtsc),
             Timing::Pal => Some(Self::NesPal),
-            Timing::MultiRegion | Timing::Dendy => None,
+            Timing::Dendy => Some(Self::NesDendy),
+            Timing::MultiRegion => None,
         }
     }
 
@@ -69,6 +75,7 @@ impl Model {
         match self {
             Self::NesNtsc => emu198x_common_nintendo_nes::Region::Ntsc,
             Self::NesPal => emu198x_common_nintendo_nes::Region::Pal,
+            Self::NesDendy => emu198x_common_nintendo_nes::Region::Dendy,
         }
     }
 
@@ -76,7 +83,7 @@ impl Model {
     pub const fn region(self) -> Region {
         match self {
             Self::NesNtsc => Region::Ntsc,
-            Self::NesPal => Region::Pal,
+            Self::NesPal | Self::NesDendy => Region::Pal,
         }
     }
 
@@ -85,7 +92,7 @@ impl Model {
     pub const fn ppu_dot_hz(self) -> u64 {
         match self {
             Self::NesNtsc => 5_369_318,
-            Self::NesPal => 5_320_342,
+            Self::NesPal | Self::NesDendy => 5_320_342,
         }
     }
 
@@ -95,6 +102,7 @@ impl Model {
         match self {
             Self::NesNtsc => "nintendo-nes-ntsc",
             Self::NesPal => "nintendo-nes-pal",
+            Self::NesDendy => "nintendo-nes-dendy",
         }
     }
 
@@ -115,7 +123,7 @@ impl Model {
                 optional: true,
                 env_var: Some("EMU198X_FDS_BIOS"),
             }],
-            Self::NesPal => Vec::new(),
+            Self::NesPal | Self::NesDendy => Vec::new(),
         }
     }
 
@@ -125,6 +133,7 @@ impl Model {
         match self {
             Self::NesNtsc => "Nintendo NES (NTSC)",
             Self::NesPal => "Nintendo NES (PAL)",
+            Self::NesDendy => "Dendy (PAL Famicom clone)",
         }
     }
 }
@@ -144,8 +153,8 @@ pub fn profile_for(model: Model) -> MachineProfile {
             display_name: model.display_name().into(),
             family: Family::Nes,
             region: model.region(),
-            release_year: if model == Model::NesNtsc { 1985 } else { 1986 },
-            summary: "NES NTSC/PAL runtime with headless cartridge boot, NROM/MMC1/UxROM/CNROM/MMC3/MMC5/AxROM/Color Dreams/VRC2a/Action 53/BxROM/NINA-001/Sunsoft-4/Camerica mapper support, Famicom Disk System disks on the NTSC model, region-specific CPU/PPU/APU execution, RGBA frame output, mono audio, snapshots, and controller input.".into(),
+            release_year: match model { Model::NesNtsc => 1985, Model::NesPal => 1986, Model::NesDendy => 1992 },
+            summary: "NES NTSC/PAL/Dendy runtime with headless cartridge boot, NROM/MMC1/UxROM/CNROM/MMC3/MMC5/AxROM/Color Dreams/VRC2a/Action 53/BxROM/NINA-001/Sunsoft-4/Camerica mapper support, Famicom Disk System disks on the NTSC model, region-specific CPU/PPU/APU execution, RGBA frame output, mono audio, snapshots, and controller input.".into(),
             clock: ClockDesc::new("ppu-dot", ClockRate::from_hz(model.ppu_dot_hz())),
             firmware: match model {
                 Model::NesNtsc => vec![FirmwareRequirement::new(
@@ -153,7 +162,7 @@ pub fn profile_for(model: Model) -> MachineProfile {
                     "Famicom Disk System BIOS (8 KB) — optional, needed for disks",
                     true,
                 )],
-                Model::NesPal => vec![],
+                Model::NesPal | Model::NesDendy => vec![],
             },
             media_slots: media_slots(model),
             capabilities: CapabilitySet::with_all([
@@ -237,7 +246,7 @@ mod tests {
             (0, Some(Model::NesNtsc)),
             (1, Some(Model::NesPal)),
             (2, None),
-            (3, None),
+            (3, Some(Model::NesDendy)),
         ] {
             let image = image([0x08, 0, 0, 0, 0, timing, 0, 0, 0]);
             assert_eq!(Model::for_cartridge(&image), model, "timing {timing}");

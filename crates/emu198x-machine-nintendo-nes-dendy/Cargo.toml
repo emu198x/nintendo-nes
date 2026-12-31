@@ -1,0 +1,13 @@
+[package]
+name = "emu198x-machine-nintendo-nes-dendy"
+description = "Fixed Dendy (PAL Famicom clone) board over shared NES wiring"
+edition.workspace = true
+version = "0.1.0"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-nintendo-nes = { path = "../emu198x-common-nintendo-nes", version = "0.55.0" }
+
+[lints]
+workspace = true

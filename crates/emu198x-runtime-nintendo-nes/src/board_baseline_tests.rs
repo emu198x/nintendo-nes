@@ -113,7 +113,8 @@ fn as_version_7(version_3: &[u8]) -> Vec<u8> {
 #[test]
 fn regional_boards_preserve_complete_saves_and_continued_output() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-data/nes/board-split-v3");
-    for model in Model::ALL {
+    // Recorded before there was a Dendy.
+    for model in [Model::NesNtsc, Model::NesPal] {
         for (name, devices) in [
             ("pads", InputDevices::Controllers),
             ("four-score", InputDevices::FourScore),

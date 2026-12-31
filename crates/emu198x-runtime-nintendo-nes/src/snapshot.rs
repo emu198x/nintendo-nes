@@ -14,6 +14,7 @@ use emu198x_nintendo_nes_cartridge::snapshot_layout::{
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
+use crate::Model;
 use crate::runtime::NesRuntime;
 
 /// Version 7 keeps the Arkanoid controller. Version 6 added the filter on the
@@ -102,22 +103,28 @@ pub(crate) fn decode(runtime: &mut NesRuntime, bytes: &[u8]) -> Result<(), Machi
     })?;
     debug_assert_eq!(snapshot.version, version);
 
+    let model = runtime.model();
+    if let Some(state) = &snapshot.machine
+        && state.region() != model.machine_region()
+    {
+        let saved = Model::ALL
+            .into_iter()
+            .find(|saved| saved.machine_region() == state.region())
+            .map_or("another", Model::profile_id);
+        return Err(MachineError::InvalidSnapshot {
+            reason: format!(
+                "it was saved on {saved}, and this is {}; choose that model to load it",
+                model.profile_id()
+            ),
+        });
+    }
     let mut machine = snapshot
         .machine
-        .map(|state| Nes::from_snapshot(state, runtime.model().machine_region()))
+        .map(|state| Nes::from_snapshot(state, model.machine_region()))
         .transpose()
         .map_err(|reason| MachineError::InvalidSnapshot {
             reason: reason.into(),
         })?;
-    if machine
-        .as_ref()
-        .is_some_and(|machine| machine.region() != runtime.model().machine_region())
-    {
-        return Err(MachineError::InvalidSnapshot {
-            reason: "snapshot region does not match the selected NES model".to_owned(),
-        });
-    }
-
     if before_ppu_settings && let Some(machine) = &mut machine {
         // The PPU has the same settings, so a cartridge that snoops them can
         // be told again.
@@ -182,6 +189,28 @@ mod fidelity_tests {
         runtime.reset(ResetKind::Hard);
         assert_eq!(runtime.time(), MachineTime::new(123));
         assert_eq!(runtime.snapshot().expect("live state after reset"), before);
+    }
+
+    /// A cartridge can pick its console, so a save may be from the other one.
+    #[test]
+    fn a_save_from_the_other_console_says_which_to_choose() {
+        use super::NesRuntime;
+        use crate::Model;
+        use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
+
+        let mut image = b"NES\x1a\x01".to_vec();
+        image.resize(16 + 16384, 0);
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new("cartridge-1", MediaKind::Cartridge, &image));
+        let [mut ntsc, mut pal] = [Model::NesNtsc, Model::NesPal].map(NesRuntime::blank);
+        ntsc.load_media(&media).expect("cartridge");
+        pal.load_media(&media).expect("cartridge");
+        let before = pal.snapshot().expect("save");
+        let error = pal.restore(&ntsc.snapshot().expect("save"));
+        let message = error.expect_err("another console").to_string();
+        assert!(message.contains("saved on nintendo-nes-ntsc"), "{message}");
+        assert!(message.contains("this is nintendo-nes-pal"), "{message}");
+        assert_eq!(pal.snapshot().expect("save"), before);
     }
 
     /// A version 3 save has no copy of the PPU settings MMC5 snoops. Restoring

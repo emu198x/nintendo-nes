@@ -180,6 +180,14 @@ pub struct NesSnapshot {
     paddle: Option<Paddle>,
 }
 
+impl NesSnapshot {
+    /// The console the state came from.
+    #[must_use]
+    pub const fn region(&self) -> Region {
+        self.region
+    }
+}
+
 fn deserialize_signal_codes<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Vec<u16>, D::Error> {

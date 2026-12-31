@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.1](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.57.0...emu198x-runtime-nintendo-nes-v0.57.1) - 2026-12-31
+
+### Fixed
+
+- stop saved states and memory growing while a game plays
+
 ## [0.57.0](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.56.0...emu198x-runtime-nintendo-nes-v0.57.0) - 2026-12-31
 
 ### Added

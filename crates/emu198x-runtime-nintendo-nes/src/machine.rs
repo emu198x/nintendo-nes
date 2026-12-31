@@ -26,6 +26,8 @@ impl Nes {
                 mapper,
             ))),
             Region::Pal => Self::Pal(Box::new(emu198x_machine_nintendo_nes_pal::Nes::new(mapper))),
+            // `Model::machine_region` never gives another one.
+            _ => unreachable!("no model has a {region:?} board"),
         }
     }
     pub(crate) fn from_snapshot(
@@ -37,6 +39,7 @@ impl Nes {
                 .map(|m| Self::Ntsc(Box::new(m))),
             Region::Pal => emu198x_machine_nintendo_nes_pal::Nes::from_snapshot(snapshot)
                 .map(|m| Self::Pal(Box::new(m))),
+            _ => Err("no model has this board"),
         }
     }
     /// Delegate to the selected physical owner.

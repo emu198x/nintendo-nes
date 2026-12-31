@@ -70,17 +70,25 @@ pub use ports::{InputDevices, zapper_bits};
 
 /// Console region. Selects the clock divider and frame geometry.
 ///
-/// ⚠ The master oscillator drives the loop in both regions — only the
+/// ⚠ The master oscillator drives the loop in every region — only the
 /// dividers change. NTSC runs 1 CPU cycle per 3 dots; PAL runs 1 per
 /// **3.2** (dot = 5 master units, CPU = 16), giving a 3, 3, 3, 3, 4
 /// pattern. See `decisions/nes-clock-topology.md`.
+///
+/// Snapshots store a variant's position, so new ones go at the end.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Region {
     /// 21.477 272 MHz master, 262 scanlines, 1 CPU cycle per 3 dots.
     #[default]
     Ntsc,
     /// 26.601 712 MHz master, 312 scanlines, 1 CPU cycle per 3.2 dots.
     Pal,
+    /// The Dendy and similar PAL Famicom clones: the PAL master clock and 312
+    /// scanlines, with an NTSC console's 3 dots to a CPU cycle, its APU tables
+    /// and its 20 lines between the NMI and the pre-render line. Figures from
+    /// the NESdev wiki's "Cycle reference chart".
+    Dendy,
 }
 
 impl Region {
@@ -89,7 +97,7 @@ impl Region {
     pub const fn dot_units(self) -> u64 {
         match self {
             Self::Ntsc => 4,
-            Self::Pal => 5,
+            Self::Pal | Self::Dendy => 5,
         }
     }
 
@@ -99,6 +107,7 @@ impl Region {
         match self {
             Self::Ntsc => 12,
             Self::Pal => 16,
+            Self::Dendy => 15,
         }
     }
 
@@ -107,7 +116,16 @@ impl Region {
     pub const fn pre_render_line(self) -> u16 {
         match self {
             Self::Ntsc => 261,
-            Self::Pal => 311,
+            Self::Pal | Self::Dendy => 311,
+        }
+    }
+
+    /// The scanline that starts vertical blank and asks for the NMI.
+    #[must_use]
+    pub const fn vblank_line(self) -> u16 {
+        match self {
+            Self::Ntsc | Self::Pal => 241,
+            Self::Dendy => 291,
         }
     }
 
@@ -115,8 +133,17 @@ impl Region {
     #[must_use]
     pub const fn apu_region(self) -> emu198x_ricoh_apu_2a03::ApuRegion {
         match self {
-            Self::Ntsc => emu198x_ricoh_apu_2a03::ApuRegion::Ntsc,
+            Self::Ntsc | Self::Dendy => emu198x_ricoh_apu_2a03::ApuRegion::Ntsc,
             Self::Pal => emu198x_ricoh_apu_2a03::ApuRegion::Pal,
+        }
+    }
+
+    /// Give the chips the settings their snapshots leave out.
+    fn configure(self, ppu: &mut Ppu, apu: &mut Apu) {
+        ppu.set_vblank_line(self.vblank_line());
+        if self == Self::Dendy {
+            // 26.601 712 MHz / 15.
+            apu.set_cpu_clock(1_773_448);
         }
     }
 }
@@ -359,14 +386,16 @@ impl Nes {
         // lockout is invisible to correct code and silently drops the writes
         // of code that does not wait.
         let mut ppu = Ppu::new_with_timing(region.pre_render_line(), region.dot_units());
-        // The 2C07 runs every frame at the full 341 dots.
+        // Only the 2C02 has a short frame.
         ppu.set_odd_frame_dot_skip(region == Region::Ntsc);
         ppu.arm_reset_write_lockout();
+        let mut apu = Apu::new_with_region(region.apu_region());
+        region.configure(&mut ppu, &mut apu);
 
         Self {
             cpu,
             ppu,
-            apu: Apu::new_with_region(region.apu_region()),
+            apu,
             mapper,
             ram: [0; 2048],
             cpu_phase: 0,
@@ -662,17 +691,18 @@ impl Nes {
         // A frame is 341 × 262 = 89 342 PPU dots (NTSC).
         // Detect the frame boundary by watching scanline wrap from
         // the pre-render line to scanline 0. We require that the
-        // PPU has passed through VBlank (scanline 241) before the
+        // PPU has reached the start of VBlank before the
         // transition counts — this prevents a false boundary when
         // the PPU starts on or near the pre-render line.
         let pre = self.ppu.pre_render_line();
+        let vblank = self.region.vblank_line();
         let mut seen_vblank = false;
         let mut was_prerender = false;
 
         self.tick();
         loop {
             let now_scanline = self.ppu.scanline();
-            if now_scanline == 241 {
+            if now_scanline == vblank {
                 seen_vblank = true;
             }
             if seen_vblank && was_prerender && now_scanline == 0 {
@@ -1330,6 +1360,7 @@ impl Nes {
             .expect("validated snapshot output mirror");
         self.apu = snapshot.apu;
         self.apu.after_restore();
+        snapshot.region.configure(&mut self.ppu, &mut self.apu);
         self.mapper = mapper_from_snapshot(snapshot.mapper);
         self.ram = snapshot.ram;
         self.cpu_phase = snapshot.cpu_phase;
@@ -1368,6 +1399,7 @@ impl Nes {
             .expect("validated snapshot output mirror");
         let mut apu = snapshot.apu;
         apu.after_restore();
+        snapshot.region.configure(&mut ppu, &mut apu);
         Self {
             cpu: snapshot.cpu,
             ppu,

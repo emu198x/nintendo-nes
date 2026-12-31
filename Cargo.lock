@@ -256,18 +256,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ricoh-apu-2a03"
-version = "0.6.5"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86388f6ca313c6e8496d655dbdaa20fd43958ca5360157ecd225362289b36055"
+checksum = "898b1f82271d9d38ddb4c76656206fcaaf65117c21956553146956640e600687"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-ricoh-ppu-2c02"
-version = "0.1.6"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95988418270ccf464938874d68a3854965c3f41f9b42d915a7fb34a352effd22"
+checksum = "f1138f2788917d965b091404b574068c4820a4a76477b97613dd12ebcc8074fc"
 dependencies = [
  "serde",
  "serde-big-array",

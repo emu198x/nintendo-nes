@@ -176,7 +176,7 @@ fn step_frame(nes: &mut Nes) -> u64 {
     loop {
         nes.tick();
         let line = nes.ppu.scanline();
-        seen_vblank |= line == 241;
+        seen_vblank |= line == nes.region.vblank_line();
         if seen_vblank && was_prerender && line == 0 {
             nes.frame_count += 1;
             return nes.master_clock - start;
@@ -187,13 +187,13 @@ fn step_frame(nes: &mut Nes) -> u64 {
 
 fn race(cartridge: &Cartridge) {
     let (mut nmis, mut irqs) = (0, 0);
-    for seed in 1..=6 {
+    for seed in 1..=8 {
         let what = format!("{} program {seed}", cartridge.name);
         let rom = program(cartridge, seed);
-        let region = if seed % 3 == 0 {
-            Region::Pal
-        } else {
-            Region::Ntsc
+        let region = match seed {
+            3 | 6 => Region::Pal,
+            7 | 8 => Region::Dendy,
+            _ => Region::Ntsc,
         };
         let machine =
             || Nes::new_with_region(parse_ines(&rom).expect("a cartridge").mapper, region);

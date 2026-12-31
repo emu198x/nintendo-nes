@@ -9,6 +9,7 @@
 //! parser passes to each mapper constructor.
 
 use format198x_nintendo_nes_ines::HeaderMirroring;
+pub use format198x_nintendo_nes_ines::{ConsoleType, Nes2Header, Timing};
 
 use crate::mapper::{Mapper, Mirroring};
 use crate::mappers::{
@@ -73,6 +74,17 @@ pub struct ParsedCartridge {
     pub header: CartridgeHeader,
 }
 
+/// What a cartridge image's NES 2.0 header says that an iNES one can't:
+/// submapper, RAM sizes, timing, console and expected controller.
+///
+/// `None` for an iNES file, and for anything [`parse_ines`] can't read. The
+/// boards here use the submapper only. Each has the RAM its hardware normally
+/// has, whatever size the header gives.
+#[must_use]
+pub fn nes2_header(data: &[u8]) -> Option<Nes2Header> {
+    format198x_nintendo_nes_ines::parse(data).ok()?.nes2()
+}
+
 /// Parse an iNES / NES 2.0 file and return a [`ParsedCartridge`]
 /// ready to drive the NES machine layer.
 ///
@@ -111,13 +123,9 @@ pub fn parse_ines(data: &[u8]) -> Result<ParsedCartridge, String> {
         )?;
     }
 
-    // NES 2.0 byte 8: submapper in the high nibble. Boards that share a
-    // mapper number but not a wiring (the VRC4s) or a chip (the MMC3s) need it.
-    let submapper = if image.header.is_nes_2_0 {
-        data[8] >> 4
-    } else {
-        0
-    };
+    // Boards that share a mapper number but not a wiring (the VRC4s) or a
+    // chip (the MMC3s) need the submapper.
+    let submapper = image.nes2().map_or(0, |header| header.submapper);
 
     let prg_rom = image.prg_rom.to_vec();
     let chr_data = image.chr_rom.to_vec(); // empty for a CHR RAM cartridge

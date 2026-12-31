@@ -1,5 +1,6 @@
 //! NES family profile catalogue.
 
+use emu198x_nintendo_nes_cartridge::{Timing, nes2_header};
 use emu198x_shell::{
     CapabilitySet, ClockDesc, ClockRate, Family, FirmwareRequirement, FirmwareSource, MachineId,
     MachineProfile, MediaKind, MediaSlot, ProfileId, Region, WritebackPolicy, known_capability,
@@ -37,6 +38,23 @@ impl Model {
             "nintendo-nes-ntsc" | "ntsc" => Some(Self::NesNtsc),
             "nintendo-nes-pal" | "pal" => Some(Self::NesPal),
             _ => None,
+        }
+    }
+
+    /// The model a cartridge image's header asks for, if it asks for one that
+    /// exists here.
+    ///
+    /// Only a NES 2.0 header does. An iNES header has a PAL bit, but the NESdev
+    /// wiki's "INES" page says that few images set it, so it settles nothing.
+    /// `None` as well for a game that runs on both, and for one that wants a
+    /// Dendy. A host uses its own default then, and should always prefer what
+    /// its user chose.
+    #[must_use]
+    pub fn for_cartridge(image: &[u8]) -> Option<Self> {
+        match nes2_header(image)?.timing {
+            Timing::Ntsc => Some(Self::NesNtsc),
+            Timing::Pal => Some(Self::NesPal),
+            Timing::MultiRegion | Timing::Dendy => None,
         }
     }
 
@@ -203,5 +221,37 @@ mod tests {
         let pal = profile_for(Model::NesPal);
         assert!(pal.firmware.is_empty());
         assert_eq!(pal.media_slots.len(), 1);
+    }
+
+    /// A cartridge image with these header bytes 7 to 15.
+    fn image(tail: [u8; 9]) -> Vec<u8> {
+        let mut data = b"NES\x1a\x01\x00\x00".to_vec();
+        data.extend(tail);
+        data.resize(16 + 16384, 0);
+        data
+    }
+
+    #[test]
+    fn a_nes2_header_chooses_the_model() {
+        for (timing, model) in [
+            (0, Some(Model::NesNtsc)),
+            (1, Some(Model::NesPal)),
+            (2, None),
+            (3, None),
+        ] {
+            let image = image([0x08, 0, 0, 0, 0, timing, 0, 0, 0]);
+            assert_eq!(Model::for_cartridge(&image), model, "timing {timing}");
+        }
+    }
+
+    #[test]
+    fn other_images_leave_the_model_to_the_host() {
+        // iNES with its PAL bit set, and text over an old header.
+        assert_eq!(
+            Model::for_cartridge(&image([0, 0, 1, 0, 0, 0, 0, 0, 0])),
+            None
+        );
+        assert_eq!(Model::for_cartridge(&image(*b"DiskDude!")), None);
+        assert_eq!(Model::for_cartridge(b"FDS\x1a"), None);
     }
 }

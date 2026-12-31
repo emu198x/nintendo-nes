@@ -55,7 +55,9 @@ pub mod mappers;
 pub mod snapshot;
 pub mod snapshot_layout;
 
-pub use format::{CartridgeHeader, ParsedCartridge, parse_ines};
+pub use format::{
+    CartridgeHeader, ConsoleType, Nes2Header, ParsedCartridge, Timing, nes2_header, parse_ines,
+};
 pub use mapper::{DiskDrive, Mapper, Mirroring, PpuCartridge, PrgWindow};
 pub use mappers::action53::Action53;
 pub use mappers::axrom::AxRom;

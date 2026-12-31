@@ -362,9 +362,9 @@ checksum = "6f3699ca0cfc80dd808b5893e59a6d61c770f9da73283e6e3b1fab7cb2b2a3c8"
 
 [[package]]
 name = "format198x-nintendo-nes-ines"
-version = "0.1.0"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24d28839c5ec3fe70ba154d4a2c846a65e837b4ed30dc4b4cc723ac63f4fb318"
+checksum = "4d679ea07e835f3e2a5979fc77b0a0ad6077aac65214de8781fd69b3dc91ab03"
 
 [[package]]
 name = "futures-core"

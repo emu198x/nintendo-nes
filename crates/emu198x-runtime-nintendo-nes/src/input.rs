@@ -12,6 +12,9 @@
 //!   read through a Four Score.
 //! - `InputEvent::Button { port: 2, name: "trigger", … }` and
 //!   `InputEvent::Aim { port: 2, … }` → the Zapper's trigger and aim.
+//! - The same two events on the port an Arkanoid controller is in → its fire
+//!   button and knob, which goes from full left to full right across the
+//!   picture.
 //! - `InputEvent::Key { … }` → controller 1 (keyboard-as-pad). A
 //!   future `InputEvent::Key { port: 2, … }` extension would land
 //!   here once we add port-specific keyboard mapping; for now plain
@@ -28,7 +31,7 @@
 //! Matches `emu198x-nes`'s `ButtonTarget` table — South-on-gamepad =
 //! A-on-NES is the canonical "primary action" mapping.
 
-use crate::Nes;
+use crate::{ControllerPort, Nes, PADDLE_TRAVEL};
 use emu198x_shell::{InputEvent, aim_to_pixels};
 
 /// Apply one host input event to the machine. `Button` events route
@@ -42,11 +45,18 @@ pub(crate) fn apply_input_event(machine: &mut Nes, event: &InputEvent) {
             name,
             pressed,
         } => {
-            if *port == 2 && name.eq_ignore_ascii_case("trigger") {
+            if name.eq_ignore_ascii_case("trigger") && has_paddle(machine, *port) {
+                machine.set_paddle_button(*pressed);
+            } else if *port == 2 && name.eq_ignore_ascii_case("trigger") {
                 machine.set_zapper_trigger(*pressed);
             } else if (1..=4).contains(port) {
                 apply_named_button(machine, *port, name.as_ref(), *pressed);
             }
+        }
+        // Aiming off the picture leaves the knob where it was.
+        InputEvent::Aim { port, at: Some(at) } if has_paddle(machine, *port) => {
+            let (turn, _) = aim_to_pixels(*at, u32::from(PADDLE_TRAVEL) + 1, 1);
+            machine.set_paddle_knob(turn);
         }
         // The Zapper reports where it is aimed, normalized across the
         // 256x240 picture, or `None` when aimed off it.
@@ -58,6 +68,15 @@ pub(crate) fn apply_input_event(machine: &mut Nes, event: &InputEvent) {
             apply_named_button(machine, 1, name.as_ref(), *pressed);
         }
         _ => {}
+    }
+}
+
+/// Whether an Arkanoid controller is in the host's port 1 or 2.
+fn has_paddle(machine: &Nes, port: u8) -> bool {
+    match machine.paddle_port() {
+        Some(ControllerPort::One) => port == 1,
+        Some(ControllerPort::Two) => port == 2,
+        None => false,
     }
 }
 
@@ -182,6 +201,39 @@ mod tests {
         assert_eq!(nes.zapper_aim(), Some((100, 50)));
         apply_input_event(&mut nes, &InputEvent::Aim { port: 2, at: None });
         assert_eq!(nes.zapper_aim(), None);
+    }
+
+    #[test]
+    fn a_paddle_takes_the_trigger_and_aim_of_its_own_port() {
+        for (own, other, plugged) in [(1, 2, ControllerPort::One), (2, 1, ControllerPort::Two)] {
+            let mut nes = make_nes();
+            nes.plug_in_paddle(plugged);
+            for (x, turn) in [(0, 0), (255, PADDLE_TRAVEL), (51, PADDLE_TRAVEL / 5)] {
+                let at = emu198x_shell::aim_from_pixels(x, 9, 256, 240);
+                apply_input_event(&mut nes, &InputEvent::Aim { port: own, at });
+                assert_eq!(nes.paddle_knob(), Some(turn), "x {x}");
+            }
+            let at = Some((0, 0));
+            apply_input_event(&mut nes, &InputEvent::Aim { port: other, at });
+            apply_input_event(
+                &mut nes,
+                &InputEvent::Aim {
+                    port: own,
+                    at: None,
+                },
+            );
+            assert_eq!(nes.paddle_knob(), Some(PADDLE_TRAVEL / 5), "left alone");
+
+            let held = |nes: &Nes| {
+                let state = serde_json::to_value(nes.snapshot()).expect("state");
+                state["paddle"]["button"].as_bool().expect("a paddle")
+            };
+            apply_input_event(&mut nes, &button(own, "trigger", true));
+            assert!(held(&nes));
+            apply_input_event(&mut nes, &button(own, "trigger", false));
+            apply_input_event(&mut nes, &button(other, "trigger", true));
+            assert!(!held(&nes));
+        }
     }
 
     #[test]

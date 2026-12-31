@@ -596,11 +596,11 @@ const UNSWEPT_DIRS: &[(&str, &str)] = &[
     ("window5", "visual colour-window demo (NTSC+PAL pair)"),
     (
         "PaddleTest3",
-        "requires paddle peripheral input the sweep cannot supply",
+        "draws what an Arkanoid controller reads. Gated in tests/paddle.rs",
     ),
     (
         "vaus-test",
-        "requires Arkanoid Vaus controller input the sweep cannot supply",
+        "draws what an Arkanoid controller reads. Gated in tests/paddle.rs",
     ),
     (
         "MMC1_A12",

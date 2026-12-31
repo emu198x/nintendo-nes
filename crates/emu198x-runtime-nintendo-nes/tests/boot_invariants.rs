@@ -143,12 +143,13 @@ fn snapshot_round_trip_is_fixed_point_after_one_frame() -> Result<(), Box<dyn Er
 /// snapshots. Catches a regression where someone bumps the constant
 /// without an explicit decision.
 ///
-/// Version 6 keeps the filter on the Namco 163's sound, version 5 which chip an
-/// MMC3 is, and version 4 the PPU settings MMC5 snoops; all still restore
-/// version 3. Version 3 retains the CPU open-bus latch omitted by v2; older
-/// saves cannot reproduce arbitrary CPU-phase execution and are refused.
+/// Version 7 keeps the Arkanoid controller, version 6 the filter on the Namco
+/// 163's sound, version 5 which chip an MMC3 is, and version 4 the PPU settings
+/// MMC5 snoops; all still restore version 3. Version 3 retains the CPU open-bus
+/// latch omitted by v2; older saves cannot reproduce arbitrary CPU-phase
+/// execution and are refused.
 #[test]
-fn snapshot_envelope_version_is_locked_at_v6() -> Result<(), Box<dyn Error>> {
+fn snapshot_envelope_version_is_locked_at_v7() -> Result<(), Box<dyn Error>> {
     let rom = minimal_ines();
     let mut runtime = NesRuntime::blank(Model::NesNtsc);
     let mut media = MediaSet::new();
@@ -157,8 +158,8 @@ fn snapshot_envelope_version_is_locked_at_v6() -> Result<(), Box<dyn Error>> {
     let bytes = runtime.snapshot()?;
     assert!(!bytes.is_empty(), "snapshot must have a non-empty envelope");
     assert_eq!(
-        bytes[0], 6,
-        "NES snapshot envelope version should be 6 (got {})",
+        bytes[0], 7,
+        "NES snapshot envelope version should be 7 (got {})",
         bytes[0]
     );
     Ok(())

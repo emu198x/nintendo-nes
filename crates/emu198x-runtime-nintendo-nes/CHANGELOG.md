@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.56.0](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.55.4...emu198x-runtime-nintendo-nes-v0.56.0) - 2026-12-31
+
+### Added
+
+- [**breaking**] add the Dendy's timing to the shared board
+
 ## [0.55.4](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.55.3...emu198x-runtime-nintendo-nes-v0.55.4) - 2026-12-31
 
 ### Added

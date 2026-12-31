@@ -188,6 +188,26 @@ impl Nes {
         dispatch!(self, m => m.set_zapper_trigger(pressed))
     }
     /// Delegate to the selected physical owner.
+    pub fn plug_in_paddle(&mut self, port: ControllerPort) {
+        dispatch!(self, m => m.plug_in_paddle(port))
+    }
+    /// Delegate to the selected physical owner.
+    pub fn paddle_port(&self) -> Option<ControllerPort> {
+        dispatch!(self, m => m.paddle_port())
+    }
+    /// Delegate to the selected physical owner.
+    pub fn set_paddle_knob(&mut self, turn: u16) {
+        dispatch!(self, m => m.set_paddle_knob(turn))
+    }
+    /// Delegate to the selected physical owner.
+    pub fn paddle_knob(&self) -> Option<u16> {
+        dispatch!(self, m => m.paddle_knob())
+    }
+    /// Delegate to the selected physical owner.
+    pub fn set_paddle_button(&mut self, pressed: bool) {
+        dispatch!(self, m => m.set_paddle_button(pressed))
+    }
+    /// Delegate to the selected physical owner.
     pub fn snapshot(&self) -> NesSnapshot {
         dispatch!(self, m => m.snapshot())
     }

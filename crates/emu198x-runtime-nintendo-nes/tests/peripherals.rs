@@ -1,8 +1,8 @@
-//! The Zapper and Four Score selection through the runtime: it applies to
+//! The Zapper, Four Score and Arkanoid controller selection through the runtime: it applies to
 //! the loaded machine, survives resets and cartridge changes, and rides in
 //! snapshots.
 
-use emu198x_runtime_nintendo_nes::{InputDevices, Model, NesRuntime};
+use emu198x_runtime_nintendo_nes::{ControllerPort, InputDevices, Model, NesRuntime};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet, ResetKind};
 
 /// 16 KiB of NOPs with the reset vector at `$8000`, and CHR RAM.
@@ -49,4 +49,32 @@ fn a_snapshot_carries_the_devices() {
     restored.restore(&snapshot).expect("restore");
     assert_eq!(restored.input_devices(), InputDevices::FourScore);
     assert_eq!(machine_devices(&restored), InputDevices::FourScore);
+}
+
+#[test]
+fn a_paddle_survives_loading_resets_and_snapshots_until_something_else_is_chosen() {
+    let port = Some(ControllerPort::Two);
+    let in_machine = |runtime: &NesRuntime| runtime.machine().expect("machine").paddle_port();
+    let mut runtime = NesRuntime::blank(Model::NesNtsc);
+    runtime.set_input_devices(InputDevices::Zapper);
+    runtime.plug_in_paddle(ControllerPort::Two);
+    assert_eq!(runtime.input_devices(), InputDevices::Controllers);
+    load(&mut runtime);
+    assert_eq!(in_machine(&runtime), port);
+    runtime.reset(ResetKind::Hard);
+    assert_eq!(in_machine(&runtime), port);
+
+    let machine = runtime.machine_mut().expect("machine");
+    machine.set_paddle_knob(77);
+    let snapshot = runtime.snapshot().expect("snapshot");
+    let mut restored = NesRuntime::blank(Model::NesNtsc);
+    restored.restore(&snapshot).expect("restore");
+    assert_eq!(restored.paddle_port(), port);
+    let knob = restored.machine().expect("machine").paddle_knob();
+    assert_eq!(knob, Some(77));
+    assert_eq!(restored.snapshot().expect("again"), snapshot);
+
+    runtime.set_input_devices(InputDevices::Controllers);
+    assert_eq!(runtime.paddle_port(), None);
+    assert_eq!(in_machine(&runtime), None);
 }

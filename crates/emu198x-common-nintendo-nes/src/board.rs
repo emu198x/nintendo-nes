@@ -196,6 +196,26 @@ impl<B: NesBoard> NesCore<B> {
         self.state.set_zapper_trigger(pressed)
     }
     /// Delegate to this board’s shared wiring.
+    pub fn plug_in_paddle(&mut self, port: ControllerPort) {
+        self.state.plug_in_paddle(port)
+    }
+    /// Delegate to this board’s shared wiring.
+    pub fn paddle_port(&self) -> Option<ControllerPort> {
+        self.state.paddle_port()
+    }
+    /// Delegate to this board’s shared wiring.
+    pub fn set_paddle_knob(&mut self, turn: u16) {
+        self.state.set_paddle_knob(turn)
+    }
+    /// Delegate to this board’s shared wiring.
+    pub fn paddle_knob(&self) -> Option<u16> {
+        self.state.paddle_knob()
+    }
+    /// Delegate to this board’s shared wiring.
+    pub fn set_paddle_button(&mut self, pressed: bool) {
+        self.state.set_paddle_button(pressed)
+    }
+    /// Delegate to this board’s shared wiring.
     pub fn snapshot(&self) -> NesSnapshot {
         self.state.snapshot()
     }

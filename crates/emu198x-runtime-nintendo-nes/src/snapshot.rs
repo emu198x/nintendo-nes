@@ -16,9 +16,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::runtime::NesRuntime;
 
-/// Version 6 keeps the filter on the Namco 163's sound. Version 5 added which
-/// chip an MMC3 is, and version 4 the PPU settings MMC5 snoops.
-const SNAPSHOT_VERSION: u16 = 6;
+/// Version 7 keeps the Arkanoid controller. Version 6 added the filter on the
+/// Namco 163's sound, version 5 which chip an MMC3 is, and version 4 the PPU
+/// settings MMC5 snoops.
+const SNAPSHOT_VERSION: u16 = 7;
 
 /// The oldest version that can be restored. Version 3 retains the CPU
 /// open-bus latch; in older saves it is unrecoverable.
@@ -77,6 +78,16 @@ pub(crate) fn decode(runtime: &mut NesRuntime, bytes: &[u8]) -> Result<(), Machi
         });
     }
     let before_ppu_settings = version < 4;
+    // The Arkanoid controller is the last thing in a save, and a zero says
+    // there is none.
+    let mut padded = Vec::new();
+    let bytes = if version < 7 {
+        padded.extend_from_slice(bytes);
+        padded.push(0);
+        &padded
+    } else {
+        bytes
+    };
     let decode = || postcard::from_bytes::<NesRuntimeSnapshotV1>(bytes);
     let before_6 = || with_layout_before_namco_163_filter(decode);
     let before_5 = || with_layout_before_mmc3_chips(before_6);

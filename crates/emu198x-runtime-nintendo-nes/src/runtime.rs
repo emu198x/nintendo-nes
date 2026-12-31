@@ -1,7 +1,9 @@
 //! Runtime wrapper for the fresh-workspace NES baseline.
 
 use crate::Nes;
-use emu198x_common_nintendo_nes::{ApuChannel, AudioControls, FB_HEIGHT, FB_WIDTH, InputDevices};
+use emu198x_common_nintendo_nes::{
+    ApuChannel, AudioControls, ControllerPort, FB_HEIGHT, FB_WIDTH, InputDevices,
+};
 use emu198x_nintendo_nes_cartridge::{Fds, Mapper, parse_ines};
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FramePacket, HostIo, MachineCore, MachineError,
@@ -52,6 +54,7 @@ pub struct NesRuntime {
     has_battery: bool,
     fds_bios: Option<Vec<u8>>,
     input_devices: InputDevices,
+    paddle_port: Option<ControllerPort>,
     rgba_framebuffer: Vec<u8>,
 }
 
@@ -69,6 +72,7 @@ impl NesRuntime {
             has_battery: false,
             fds_bios: None,
             input_devices: InputDevices::Controllers,
+            paddle_port: None,
             rgba_framebuffer: vec![0; (FB_WIDTH * FB_HEIGHT * 4) as usize],
         }
     }
@@ -164,18 +168,51 @@ impl NesRuntime {
             })
     }
 
-    /// What is plugged into the controller ports.
+    /// What is plugged into the controller ports. An Arkanoid controller is
+    /// not one of these: with one in, this is
+    /// [`Controllers`](InputDevices::Controllers) and
+    /// [`paddle_port`](Self::paddle_port) says where it is.
     #[must_use]
     pub fn input_devices(&self) -> InputDevices {
         self.input_devices
     }
 
     /// Plug in two pads, a pad and a Zapper (port 2), or a Four Score.
-    /// The choice survives cartridge changes and resets.
+    /// The choice survives cartridge changes and resets. An Arkanoid
+    /// controller comes out.
     pub fn set_input_devices(&mut self, devices: InputDevices) {
         self.input_devices = devices;
+        self.paddle_port = None;
         if let Some(machine) = self.machine.as_mut() {
             machine.set_input_devices(devices);
+        }
+    }
+
+    /// Plug an Arkanoid controller into one port, with a pad in the other.
+    /// The choice survives cartridge changes and resets.
+    ///
+    /// `Aim` events on that port turn its knob, from full left at the
+    /// picture's left edge to full right at its right edge. The `trigger`
+    /// button there is its fire button.
+    pub fn plug_in_paddle(&mut self, port: ControllerPort) {
+        self.input_devices = InputDevices::Controllers;
+        self.paddle_port = Some(port);
+        if let Some(machine) = self.machine.as_mut() {
+            machine.plug_in_paddle(port);
+        }
+    }
+
+    /// The port an Arkanoid controller is in, if there is one.
+    #[must_use]
+    pub fn paddle_port(&self) -> Option<ControllerPort> {
+        self.paddle_port
+    }
+
+    /// Plug everything chosen into a new machine.
+    fn plug_in_devices(&self, machine: &mut Nes) {
+        machine.set_input_devices(self.input_devices);
+        if let Some(port) = self.paddle_port {
+            machine.plug_in_paddle(port);
         }
     }
 
@@ -284,6 +321,7 @@ impl NesRuntime {
                 .is_some_and(|parsed| parsed.header.has_battery);
         if let Some(machine) = &machine {
             self.input_devices = machine.input_devices();
+            self.paddle_port = machine.paddle_port();
             // A restored FDS adapter already carries its BIOS. Derive the
             // reset cache from the bytes visible to its CPU, not host firmware.
             if machine.mapper().disk_drive().is_some() {
@@ -312,7 +350,7 @@ impl NesRuntime {
 
         self.has_battery = parsed.header.has_battery;
         let mut machine = Nes::new_with_region(parsed.mapper, self.model.machine_region());
-        machine.set_input_devices(self.input_devices);
+        self.plug_in_devices(&mut machine);
         self.machine = Some(machine);
         self.cartridge_bytes = Some(bytes.to_vec());
         self.cartridge_mapper = Some(parsed.header.mapper_number);
@@ -340,7 +378,7 @@ impl NesRuntime {
         let board = self.disk_board(slot, bytes)?;
         self.has_battery = false;
         let mut machine = Nes::new_with_region(board, self.model.machine_region());
-        machine.set_input_devices(self.input_devices);
+        self.plug_in_devices(&mut machine);
         self.machine = Some(machine);
         self.cartridge_bytes = Some(bytes.to_vec());
         self.cartridge_mapper = Some(FDS_MAPPER_NUMBER);
@@ -359,7 +397,7 @@ impl NesRuntime {
             .unwrap_or_default();
         let board = self.disk_board(FDS_DISK_SLOT, bytes)?;
         let mut machine = Nes::new_with_region(board, self.model.machine_region());
-        machine.set_input_devices(self.input_devices);
+        self.plug_in_devices(&mut machine);
         if let Some(previous) = &self.machine {
             machine.set_audio_controls(previous.audio_controls());
         }
@@ -380,7 +418,7 @@ impl NesRuntime {
             Ok(parsed) => {
                 self.has_battery = parsed.header.has_battery;
                 let mut machine = Nes::new_with_region(parsed.mapper, self.model.machine_region());
-                machine.set_input_devices(self.input_devices);
+                self.plug_in_devices(&mut machine);
                 if let Some(previous) = &self.machine {
                     machine
                         .mapper_mut()
@@ -454,6 +492,7 @@ impl emu198x_shell::FamilyRuntime for NesRuntime {
     ) -> Result<Self, MachineError> {
         let mut replacement = Self::from_firmware(model, firmware)?;
         replacement.input_devices = self.input_devices;
+        replacement.paddle_port = self.paddle_port;
         if self.has_disk() {
             let image = self
                 .disk_image()?

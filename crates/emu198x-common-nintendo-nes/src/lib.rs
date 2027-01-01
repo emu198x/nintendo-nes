@@ -58,6 +58,7 @@ use serde_big_array::BigArray;
 
 mod paddle;
 mod ports;
+mod power_pad;
 
 pub use emu198x_ricoh_apu_2a03::{ApuChannel, AudioControls};
 pub use emu198x_ricoh_ppu_2c02::{
@@ -67,6 +68,7 @@ use paddle::Paddle;
 pub use paddle::{ControllerPort, PADDLE_TRAVEL};
 use ports::Ports;
 pub use ports::{InputDevices, zapper_bits};
+use power_pad::PowerPad;
 
 /// Console region. Selects the clock divider and frame geometry.
 ///
@@ -201,10 +203,14 @@ pub struct NesSnapshot {
     #[serde(deserialize_with = "deserialize_signal_codes")]
     signal_codes: Vec<u16>,
     ppu_open_bus_refresh_ticks: [u64; 8],
-    /// The Arkanoid controller, added in runtime snapshot version 7. It is
-    /// last so that an older save can be read with an absent one after it.
+    /// The Arkanoid controller, added in runtime snapshot version 7. It and
+    /// what follows are last so that an older save can be read with absent
+    /// ones after it.
     #[serde(default)]
     paddle: Option<Paddle>,
+    /// The Power Pad, added in runtime snapshot version 8.
+    #[serde(default)]
+    power_pad: Option<PowerPad>,
 }
 
 impl NesSnapshot {
@@ -347,6 +353,8 @@ pub struct Nes {
     ports: Ports,
     /// An Arkanoid controller, if one is plugged in.
     paddle: Option<Paddle>,
+    /// A Power Pad, if one is plugged in.
+    power_pad: Option<PowerPad>,
 
     /// Last value driven onto the CPU data bus. Read from any
     /// write-only or unallocated APU register (`$4000-$4014`,
@@ -423,6 +431,7 @@ impl Nes {
             controller_strobe: false,
             ports: Ports::default(),
             paddle: None,
+            power_pad: None,
             open_bus: 0,
         }
     }
@@ -892,6 +901,7 @@ impl Nes {
                 (self.open_bus & 0xE0) | bit
             }
             0x4016 if self.paddle_port() == Some(ControllerPort::One) => self.paddle_read(),
+            0x4016 if self.power_pad_port() == Some(ControllerPort::One) => self.power_pad_read(),
             0x4016 => {
                 let data = if self.controller_strobe {
                     self.controller1_state & 1
@@ -916,6 +926,7 @@ impl Nes {
                 (self.open_bus & 0xE0) | self.zapper_read()
             }
             0x4017 if self.paddle_port() == Some(ControllerPort::Two) => self.paddle_read(),
+            0x4017 if self.power_pad_port() == Some(ControllerPort::Two) => self.power_pad_read(),
             0x4017 => {
                 let data = if self.controller_strobe {
                     self.controller2_state & 1
@@ -992,6 +1003,9 @@ impl Nes {
                     self.controller2_shift = self.controller2_state;
                     self.ports
                         .latch(self.controller1_state, self.controller2_state);
+                    if let Some(pad) = &mut self.power_pad {
+                        pad.latch();
+                    }
                 }
                 if let Some(paddle) = &mut self.paddle {
                     match (self.controller_strobe, new_strobe) {
@@ -1228,26 +1242,30 @@ impl Nes {
         self.ports.controller4
     }
 
-    /// What is plugged into the controller ports. An Arkanoid controller is
-    /// not one of these: with one in, this is
-    /// [`Controllers`](InputDevices::Controllers) and
-    /// [`paddle_port`](Self::paddle_port) says where it is.
+    /// What is plugged into the controller ports. An Arkanoid controller and a
+    /// Power Pad are not among these: with one in, this is
+    /// [`Controllers`](InputDevices::Controllers), and
+    /// [`paddle_port`](Self::paddle_port) or
+    /// [`power_pad_port`](Self::power_pad_port) says where it is.
     #[must_use]
     pub fn input_devices(&self) -> InputDevices {
         self.ports.devices
     }
 
     /// Plug in two pads, a pad and a Zapper, or a Four Score. An Arkanoid
-    /// controller comes out.
+    /// controller or Power Pad comes out.
     pub fn set_input_devices(&mut self, devices: InputDevices) {
         self.ports.devices = devices;
         self.paddle = None;
+        self.power_pad = None;
     }
 
     /// Plug an Arkanoid controller into one port, with a pad in the other. A
-    /// Zapper or Four Score comes out, as does a paddle in the other port.
+    /// Zapper, Four Score or Power Pad comes out, as does a paddle in the other
+    /// port.
     pub fn plug_in_paddle(&mut self, port: ControllerPort) {
         self.ports.devices = InputDevices::Controllers;
+        self.power_pad = None;
         if self.paddle_port() != Some(port) {
             self.paddle = Some(Paddle::new(port));
         }
@@ -1285,6 +1303,45 @@ impl Nes {
         let bits = self.paddle.as_mut().map_or(0, |paddle| {
             paddle.read(self.cpu_cycle_count, self.controller_strobe)
         });
+        (self.open_bus & 0xE0) | bits
+    }
+
+    /// Plug a Power Pad into one port, with a pad in the other. A Zapper, Four
+    /// Score or Arkanoid controller comes out, as does a Power Pad in the other
+    /// port. Most of its games look for it in port 2.
+    pub fn plug_in_power_pad(&mut self, port: ControllerPort) {
+        self.ports.devices = InputDevices::Controllers;
+        self.paddle = None;
+        if self.power_pad_port() != Some(port) {
+            self.power_pad = Some(PowerPad::new(port));
+        }
+    }
+
+    /// The port a Power Pad is in, if there is one.
+    #[must_use]
+    pub fn power_pad_port(&self) -> Option<ControllerPort> {
+        self.power_pad.as_ref().map(|pad| pad.port)
+    }
+
+    /// Hold or release one of the Power Pad's buttons, 1 to 12 as side B of
+    /// the mat numbers them: 1 to 4 left to right along the top row. With side A
+    /// up, each row runs the other way, 4 to 1.
+    pub fn set_power_pad_button(&mut self, button: u8, pressed: bool) {
+        if let Some(pad) = &mut self.power_pad {
+            pad.set_button(button, pressed);
+        }
+    }
+
+    /// The Power Pad's held buttons, if one is plugged in. Button 1 is bit 0.
+    #[must_use]
+    pub fn power_pad_buttons(&self) -> Option<u16> {
+        self.power_pad.as_ref().map(PowerPad::buttons)
+    }
+
+    /// The Power Pad's port, with the bits it leaves alone.
+    fn power_pad_read(&mut self) -> u8 {
+        let strobe = self.controller_strobe;
+        let bits = self.power_pad.as_mut().map_or(0, |pad| pad.read(strobe));
         (self.open_bus & 0xE0) | bits
     }
 
@@ -1348,6 +1405,7 @@ impl Nes {
             controller_strobe: self.controller_strobe,
             ports: self.ports.clone(),
             paddle: self.paddle.clone(),
+            power_pad: self.power_pad.clone(),
             open_bus: self.open_bus,
             signal_codes: self.ppu.signal_codes().to_vec(),
             ppu_open_bus_refresh_ticks: self.ppu.open_bus_refresh_ticks(),
@@ -1395,6 +1453,7 @@ impl Nes {
         self.controller_strobe = snapshot.controller_strobe;
         self.ports = snapshot.ports;
         self.paddle = snapshot.paddle;
+        self.power_pad = snapshot.power_pad;
         self.open_bus = snapshot.open_bus;
     }
 
@@ -1440,6 +1499,7 @@ impl Nes {
             controller_strobe: snapshot.controller_strobe,
             ports: snapshot.ports,
             paddle: snapshot.paddle,
+            power_pad: snapshot.power_pad,
             open_bus: snapshot.open_bus,
         }
     }
@@ -1977,6 +2037,49 @@ mod tests {
 
             nes.set_input_devices(InputDevices::Controllers);
             assert_eq!(nes.paddle_port(), None);
+            assert_eq!(nes.cpu_read(own) & 0x1F, 1, "the pad is back");
+        }
+    }
+
+    #[test]
+    fn a_power_pad_replaces_the_pad_in_its_port() {
+        for (port, own, other) in [
+            (ControllerPort::One, 0x4016, 0x4017),
+            (ControllerPort::Two, 0x4017, 0x4016),
+        ] {
+            let mut nes = nop_nes();
+            nes.set_controller1(0xFF);
+            nes.set_controller2(0xFF);
+            nes.plug_in_power_pad(port);
+            for button in [1, 7, 12] {
+                nes.set_power_pad_button(button, true);
+            }
+            nes.cpu_write(0x4016, 0x01);
+            nes.cpu_write(0x4016, 0x00);
+            nes.open_bus = 0x40;
+
+            // Save halfway through, then go on.
+            let read = |nes: &mut Nes| nes.cpu_read(own);
+            let first: Vec<u8> = (0..4).map(|_| read(&mut nes)).collect();
+            let mut nes = Nes::from_snapshot(nes.snapshot());
+            let bits: Vec<u8> = first
+                .into_iter()
+                .chain((0..5).map(|_| read(&mut nes)))
+                .collect();
+            assert_eq!(
+                bits,
+                [0x40, 0x48, 0x50, 0x40, 0x50, 0x50, 0x50, 0x58, 0x58],
+                "{bits:02X?}"
+            );
+            assert_eq!(nes.power_pad_buttons(), Some(0x841));
+            assert_eq!(nes.cpu_read(other) & 0x1F, 1, "the other pad");
+
+            nes.plug_in_paddle(port);
+            assert_eq!(nes.power_pad_port(), None);
+            nes.plug_in_power_pad(port);
+            assert_eq!(nes.paddle_port(), None);
+            nes.set_input_devices(InputDevices::Controllers);
+            assert_eq!(nes.power_pad_port(), None);
             assert_eq!(nes.cpu_read(own) & 0x1F, 1, "the pad is back");
         }
     }

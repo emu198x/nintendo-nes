@@ -221,6 +221,25 @@ impl Nes {
     pub fn set_paddle_button(&mut self, pressed: bool) {
         dispatch!(self, m => m.set_paddle_button(pressed))
     }
+    /// Plug a Power Pad into one port, with a pad in the other.
+    pub fn plug_in_power_pad(&mut self, port: ControllerPort) {
+        dispatch!(self, m => m.plug_in_power_pad(port))
+    }
+    /// The port a Power Pad is in, if there is one.
+    #[must_use]
+    pub fn power_pad_port(&self) -> Option<ControllerPort> {
+        dispatch!(self, m => m.power_pad_port())
+    }
+    /// Hold or release one of the Power Pad's buttons, 1 to 12 as side B of
+    /// the mat numbers them.
+    pub fn set_power_pad_button(&mut self, button: u8, pressed: bool) {
+        dispatch!(self, m => m.set_power_pad_button(button, pressed))
+    }
+    /// The Power Pad's held buttons, if one is plugged in. Button 1 is bit 0.
+    #[must_use]
+    pub fn power_pad_buttons(&self) -> Option<u16> {
+        dispatch!(self, m => m.power_pad_buttons())
+    }
     /// Delegate to the selected physical owner.
     pub fn snapshot(&self) -> NesSnapshot {
         dispatch!(self, m => m.snapshot())

@@ -55,6 +55,7 @@ pub struct NesRuntime {
     fds_bios: Option<Vec<u8>>,
     input_devices: InputDevices,
     paddle_port: Option<ControllerPort>,
+    power_pad_port: Option<ControllerPort>,
     rgba_framebuffer: Vec<u8>,
     /// The samples last sent to the host, kept for its memory.
     audio_buffer: Vec<f32>,
@@ -75,6 +76,7 @@ impl NesRuntime {
             fds_bios: None,
             input_devices: InputDevices::Controllers,
             paddle_port: None,
+            power_pad_port: None,
             rgba_framebuffer: vec![0; (FB_WIDTH * FB_HEIGHT * 4) as usize],
             audio_buffer: Vec::new(),
         }
@@ -171,10 +173,11 @@ impl NesRuntime {
             })
     }
 
-    /// What is plugged into the controller ports. An Arkanoid controller is
-    /// not one of these: with one in, this is
-    /// [`Controllers`](InputDevices::Controllers) and
-    /// [`paddle_port`](Self::paddle_port) says where it is.
+    /// What is plugged into the controller ports. An Arkanoid controller and a
+    /// Power Pad are not among these: with one in, this is
+    /// [`Controllers`](InputDevices::Controllers), and
+    /// [`paddle_port`](Self::paddle_port) or
+    /// [`power_pad_port`](Self::power_pad_port) says where it is.
     #[must_use]
     pub fn input_devices(&self) -> InputDevices {
         self.input_devices
@@ -182,10 +185,11 @@ impl NesRuntime {
 
     /// Plug in two pads, a pad and a Zapper (port 2), or a Four Score.
     /// The choice survives cartridge changes and resets. An Arkanoid
-    /// controller comes out.
+    /// controller or Power Pad comes out.
     pub fn set_input_devices(&mut self, devices: InputDevices) {
         self.input_devices = devices;
         self.paddle_port = None;
+        self.power_pad_port = None;
         if let Some(machine) = self.machine.as_mut() {
             machine.set_input_devices(devices);
         }
@@ -200,6 +204,7 @@ impl NesRuntime {
     pub fn plug_in_paddle(&mut self, port: ControllerPort) {
         self.input_devices = InputDevices::Controllers;
         self.paddle_port = Some(port);
+        self.power_pad_port = None;
         if let Some(machine) = self.machine.as_mut() {
             machine.plug_in_paddle(port);
         }
@@ -211,11 +216,37 @@ impl NesRuntime {
         self.paddle_port
     }
 
+    /// Plug a Power Pad into one port, with a pad in the other. The choice
+    /// survives cartridge changes and resets. Most of its games look for it in
+    /// port 2.
+    ///
+    /// Its buttons are the `Button` events `1` to `12` on that port, numbered
+    /// as on side B of the mat: 1 to 4 left to right along the top row. `Key`
+    /// events with those names press them too. With side A up each row runs the
+    /// other way, 4 to 1, and a host showing that side must mirror it.
+    pub fn plug_in_power_pad(&mut self, port: ControllerPort) {
+        self.input_devices = InputDevices::Controllers;
+        self.paddle_port = None;
+        self.power_pad_port = Some(port);
+        if let Some(machine) = self.machine.as_mut() {
+            machine.plug_in_power_pad(port);
+        }
+    }
+
+    /// The port a Power Pad is in, if there is one.
+    #[must_use]
+    pub fn power_pad_port(&self) -> Option<ControllerPort> {
+        self.power_pad_port
+    }
+
     /// Plug everything chosen into a new machine.
     fn plug_in_devices(&self, machine: &mut Nes) {
         machine.set_input_devices(self.input_devices);
         if let Some(port) = self.paddle_port {
             machine.plug_in_paddle(port);
+        }
+        if let Some(port) = self.power_pad_port {
+            machine.plug_in_power_pad(port);
         }
     }
 
@@ -325,6 +356,7 @@ impl NesRuntime {
         if let Some(machine) = &machine {
             self.input_devices = machine.input_devices();
             self.paddle_port = machine.paddle_port();
+            self.power_pad_port = machine.power_pad_port();
             // A restored FDS adapter already carries its BIOS. Derive the
             // reset cache from the bytes visible to its CPU, not host firmware.
             if machine.mapper().disk_drive().is_some() {
@@ -496,6 +528,7 @@ impl emu198x_shell::FamilyRuntime for NesRuntime {
         let mut replacement = Self::from_firmware(model, firmware)?;
         replacement.input_devices = self.input_devices;
         replacement.paddle_port = self.paddle_port;
+        replacement.power_pad_port = self.power_pad_port;
         if self.has_disk() {
             let image = self
                 .disk_image()?

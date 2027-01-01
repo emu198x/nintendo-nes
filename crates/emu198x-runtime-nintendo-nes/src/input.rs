@@ -15,7 +15,10 @@
 //! - The same two events on the port an Arkanoid controller is in → its fire
 //!   button and knob, which goes from full left to full right across the
 //!   picture.
-//! - `InputEvent::Key { … }` → controller 1 (keyboard-as-pad). A
+//! - `InputEvent::Button { name: "1" to "12", … }` on the port a Power Pad is
+//!   in → its buttons, numbered as on side B of the mat. `InputEvent::Key` with
+//!   those names presses them too, whichever port it is in.
+//! - Any other `InputEvent::Key { … }` → controller 1 (keyboard-as-pad). A
 //!   future `InputEvent::Key { port: 2, … }` extension would land
 //!   here once we add port-specific keyboard mapping; for now plain
 //!   `Key` events default to port 1.
@@ -49,6 +52,10 @@ pub(crate) fn apply_input_event(machine: &mut Nes, event: &InputEvent) {
                 machine.set_paddle_button(*pressed);
             } else if *port == 2 && name.eq_ignore_ascii_case("trigger") {
                 machine.set_zapper_trigger(*pressed);
+            } else if let Some(button) = power_pad_button(name)
+                && port_number(machine.power_pad_port()) == Some(*port)
+            {
+                machine.set_power_pad_button(button, *pressed);
             } else if (1..=4).contains(port) {
                 apply_named_button(machine, *port, name.as_ref(), *pressed);
             }
@@ -65,6 +72,9 @@ pub(crate) fn apply_input_event(machine: &mut Nes, event: &InputEvent) {
             machine.set_zapper_aim(at.map(|at| aim_to_pixels(at, width, height)));
         }
         InputEvent::Key { name, pressed } => {
+            if let Some(button) = power_pad_button(name) {
+                machine.set_power_pad_button(button, *pressed);
+            }
             apply_named_button(machine, 1, name.as_ref(), *pressed);
         }
         _ => {}
@@ -73,11 +83,20 @@ pub(crate) fn apply_input_event(machine: &mut Nes, event: &InputEvent) {
 
 /// Whether an Arkanoid controller is in the host's port 1 or 2.
 fn has_paddle(machine: &Nes, port: u8) -> bool {
-    match machine.paddle_port() {
-        Some(ControllerPort::One) => port == 1,
-        Some(ControllerPort::Two) => port == 2,
-        None => false,
-    }
+    port_number(machine.paddle_port()) == Some(port)
+}
+
+/// The host's number for a port.
+fn port_number(port: Option<ControllerPort>) -> Option<u8> {
+    port.map(|port| match port {
+        ControllerPort::One => 1,
+        ControllerPort::Two => 2,
+    })
+}
+
+/// The Power Pad button a name means. No pad button has a number for a name.
+fn power_pad_button(name: &str) -> Option<u8> {
+    name.parse().ok().filter(|button| (1..=12).contains(button))
 }
 
 fn apply_named_button(machine: &mut Nes, port: u8, name: &str, pressed: bool) {
@@ -233,6 +252,40 @@ mod tests {
             apply_input_event(&mut nes, &button(own, "trigger", false));
             apply_input_event(&mut nes, &button(other, "trigger", true));
             assert!(!held(&nes));
+        }
+    }
+
+    #[test]
+    fn a_power_pad_takes_its_numbers_on_its_own_port() {
+        for (own, other, plugged) in [(1, 2, ControllerPort::One), (2, 1, ControllerPort::Two)] {
+            let mut nes = make_nes();
+            apply_input_event(&mut nes, &button(own, "1", true));
+            nes.plug_in_power_pad(plugged);
+            for number in 1..=12 {
+                let name = number.to_string();
+                let key = |pressed| InputEvent::Key {
+                    name: Cow::Owned(name.clone()),
+                    pressed,
+                };
+                for (event, held) in [
+                    (button(own, &name, true), true),
+                    (button(own, &name, false), false),
+                    (button(other, &name, true), false),
+                    (key(true), true),
+                    (key(false), false),
+                ] {
+                    apply_input_event(&mut nes, &event);
+                    let expected = u16::from(held) << (number - 1);
+                    assert_eq!(nes.power_pad_buttons(), Some(expected), "{event:?}");
+                }
+            }
+            for name in ["0", "13", "a", "button1"] {
+                apply_input_event(&mut nes, &button(own, name, true));
+            }
+            assert_eq!(nes.power_pad_buttons(), Some(0));
+            apply_input_event(&mut nes, &button(other, "a", true));
+            let pads = [nes.controller1_state(), nes.controller2_state()];
+            assert_eq!(pads[usize::from(other) - 1], 1, "the other port's pad");
         }
     }
 

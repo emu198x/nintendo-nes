@@ -220,6 +220,22 @@ impl<B: NesBoard> NesCore<B> {
         self.state.set_paddle_button(pressed)
     }
     /// Delegate to this board’s shared wiring.
+    pub fn plug_in_power_pad(&mut self, port: ControllerPort) {
+        self.state.plug_in_power_pad(port)
+    }
+    /// Delegate to this board’s shared wiring.
+    pub fn power_pad_port(&self) -> Option<ControllerPort> {
+        self.state.power_pad_port()
+    }
+    /// Delegate to this board’s shared wiring.
+    pub fn set_power_pad_button(&mut self, button: u8, pressed: bool) {
+        self.state.set_power_pad_button(button, pressed)
+    }
+    /// Delegate to this board’s shared wiring.
+    pub fn power_pad_buttons(&self) -> Option<u16> {
+        self.state.power_pad_buttons()
+    }
+    /// Delegate to this board’s shared wiring.
     pub fn snapshot(&self) -> NesSnapshot {
         self.state.snapshot()
     }

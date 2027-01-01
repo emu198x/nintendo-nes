@@ -92,7 +92,7 @@ fn both_boards_resume_mid_guest_after_the_latches_change() {
             run_to_marker(&mut uninterrupted, 0xa5);
 
             let saved = uninterrupted.snapshot().expect("capture selected banks");
-            assert_eq!(saved[0], 7);
+            assert_eq!(saved[0], 8);
             let mut restored = NesRuntime::blank(model);
             restored.restore(&saved).expect("restore selected banks");
             assert_eq!(restored.snapshot().expect("immediate snapshot"), saved);

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.57.2](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.57.1...emu198x-runtime-nintendo-nes-v0.57.2) - 2027-01-01
+
+### Added
+
+- *(runtime)* press the Power Pad's buttons by number
+- give the console a Power Pad
+
 ## [0.57.1](https://github.com/emu198x/nintendo-nes/compare/emu198x-runtime-nintendo-nes-v0.57.0...emu198x-runtime-nintendo-nes-v0.57.1) - 2026-12-31
 
 ### Fixed
